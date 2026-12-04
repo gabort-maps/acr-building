@@ -20,6 +20,7 @@ ROOT = model.ROOT
 PAGE_W, PAGE_H = 1190.55, 841.89            # A3 landscape in points
 PLAN = (150.0, 150.0, 1090.0, 640.0)        # where the plan may sit (leaves room for dimension chains)
 INK, GREY, LIGHT, CORE, TERR, GLASS = "#262b29", "#8c918f", "#c9cdcb", "#edebe6", "#f3f2ee", "#6fa5d8"
+NEW = "#b8402a"
 CSS = f"""
 text{{font-family:Inter,Helvetica,Arial,sans-serif;fill:{INK}}}
 .dim{{font-size:7px}}.cap{{font-size:7.5px;font-weight:600;letter-spacing:1.6px}}.big{{font-size:15px;font-weight:300}}
@@ -136,11 +137,13 @@ class Sheet:
 
     def furniture(self):
         ctx = self.layout
-        for p in ctx.partitions:
-            if p.wall == "GW":
-                self.line(p.a, p.b, GLASS, 1.3)
+        for p in ctx.partitions:                               # existing walls thin and black; new work in colour
+            if p.existing:
+                self.line(p.a, p.b, INK, 1.1)
+            elif p.wall == "GW":
+                self.line(p.a, p.b, GLASS, 1.6)
             else:
-                self.line(p.a, p.b, INK, 0.1 * self.k if p.wall == "PW" else 0.14 * self.k)
+                self.line(p.a, p.b, NEW, 0.1 * self.k if p.wall == "PW" else 0.14 * self.k)
         for d in ctx.doors:
             if d.swing is not None:
                 self.poly(d.swing.exterior.coords[:-1], "none", INK, 0.35)
@@ -152,10 +155,12 @@ class Sheet:
         for r in ctx.rooms:                                    # room name and its measured area
             if r.label:
                 x0, y0, x1, y1 = r.rect.bounds
-                busy = unary_union([q.poly for q in ctx.pieces if q.poly.intersects(r.rect)] or [Point(x0 - 9, y0 - 9)])
-                pts_ = [(x0 + 0.5 + i * 0.4, y0 + 0.35 + j * 0.4) for i in range(int((x1 - x0 - 1.0) / 0.4) + 1) for j in range(int((y1 - y0 - 0.7) / 0.4) + 1)]
+                busy = unary_union([q.poly for q in ctx.pieces if q.poly.intersects(r.rect)]
+                                   + [d.swing for d in ctx.doors if d.swing is not None and d.swing.intersects(r.rect)]
+                                   + [r.rect.exterior.buffer(0.25)])
+                pts_ = [(x0 + 0.8 + i * 0.3, y0 + 0.4 + j * 0.3) for i in range(int((x1 - x0 - 1.6) / 0.3) + 1) for j in range(int((y1 - y0 - 0.8) / 0.3) + 1)]
                 px, py = max(pts_, key=lambda p: (round(busy.distance(Point(p)), 2), -p[0], -p[1])) if pts_ else ((x0 + x1) / 2, (y0 + y1) / 2)
-                self.room_labels.append((px, py, r.label, r.rect.area))
+                self.room_labels.append((px, py, r.label + (" (existing)" if r.existing and "annex" not in r.label and r.label != "Existing room" else ""), r.area))
         for p in sorted((q for q in ctx.pieces if q.kind != "aisle"), key=lambda q: q.kind not in ("chair", "armchair")):
             coords = list(p.poly.exterior.coords[:-1])
             self.poly(coords, fills.get(p.kind, "#ffffff"), INK, 0.4)
@@ -360,6 +365,17 @@ class Sheet:
             facts.append(fm["core_note"])
         for i, f in enumerate(facts):
             self.text(822, y + 44 + i * 18, f, "body", "start")
+        if self.layout is not None and any(p.existing for p in self.layout.partitions):
+            from .layout import works
+            w = works(self.layout)
+            yy = y + 44 + len(facts) * 18 + 6
+            self.raw_line(822, yy - 3, 846, yy - 3, 1.1)
+            self.text(852, yy, f"Existing wall, kept · {w['existing_walls_kept_m']:.1f} m", "small", "start")
+            self.raw_line(822, yy + 9, 846, yy + 9, 2.2, NEW)
+            self.text(852, yy + 12, f"New wall · {w['new_walls_m'] - w['new_glass_m']:.1f} m", "small", "start")
+            self.raw_line(822, yy + 21, 846, yy + 21, 1.6, GLASS)
+            self.text(852, yy + 24, f"New glass wall · {w['new_glass_m']:.1f} m", "small", "start")
+            self.text(822, yy + 38, f"Demolition {w['demolished_m']:.0f} m", "small", "start", extra='font-weight="600"')
 
         self.text(1010, y + 22, f"SCALE 1:{self.scale} ON A3", "h", "start")
         sy, sx = y + 46, 1010.0

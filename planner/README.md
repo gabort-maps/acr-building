@@ -88,6 +88,20 @@ boolean operations. The sun is placed from the building's true orientation
 from the unit's `views` in `building.json`; without them the engine picks
 three standing points on walkable floor.
 
+## Fitting a tenant into rooms that already stand
+
+Existing partitions are config data per unit (`existing_rooms`, with source).
+The engine never removes a wall, so demolition is zero by construction. It
+first assigns requested rooms to existing rooms that are at least as large,
+then builds the rest new, and reports metres of new wall. Zones can ask for
+rooms by minimum area (`type`: ROOM, MEET, STORE, WC; `min_m2`), give a door
+side, and enter an existing room through a new one (`annex`). `wet_wall` ties
+kitchenettes and WCs to the shared WC block. Unsketched briefs with many rooms
+are often refused; a zoning sketch in the brief is the reliable route.
+
+Known regression: `tests/test_all_units.py::floor0-N-L3` fails since these
+rules were added (a meeting room ends up without a 0.9 m route).
+
 ## Adding a floor or a building
 
 1. Put the DWG in `buildings/<id>/source/`.

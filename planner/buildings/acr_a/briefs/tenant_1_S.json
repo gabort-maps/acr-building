@@ -1,6 +1,6 @@
 {
  "schema": "planner.brief/1",
- "reference": "Tenant test · 1st floor south",
+ "reference": "Tenant test · 1st floor west wing",
  "building": "acr_a",
  "floor": "1",
  "unit": "S",
@@ -40,24 +40,45 @@
    "label": "Room 2",
    "type": "ROOM",
    "min_m2": 12,
-   "rect": null,
-   "people": 1
+   "rect": [
+    202.3,
+    17.18,
+    206.3,
+    21.1
+   ],
+   "people": 1,
+   "placement": "sketched",
+   "door_side": "S"
   },
   {
    "key": "R12-3",
    "label": "Room 3",
    "type": "ROOM",
    "min_m2": 12,
-   "rect": null,
-   "people": 1
+   "rect": [
+    206.3,
+    17.18,
+    210.0,
+    21.1
+   ],
+   "people": 1,
+   "placement": "sketched",
+   "door_side": "S"
   },
   {
    "key": "R12-4",
    "label": "Room 4",
    "type": "ROOM",
    "min_m2": 12,
-   "rect": null,
-   "people": 1
+   "rect": [
+    210.0,
+    17.06,
+    213.75,
+    21.1
+   ],
+   "people": 1,
+   "placement": "sketched",
+   "door_side": "S"
   },
   {
    "key": "R25-1",
@@ -72,30 +93,59 @@
    "label": "Room 6",
    "type": "ROOM",
    "min_m2": 18,
-   "rect": null,
+   "rect": [
+    213.9,
+    0.4,
+    218.8,
+    5.3
+   ],
    "people": 1,
-   "executive": true
+   "executive": true,
+   "placement": "sketched",
+   "door_side": "N"
   },
   {
    "key": "MEET-1",
    "label": "Meeting room",
    "type": "MEET",
    "min_m2": 40,
-   "rect": null
+   "rect": [
+    202.3,
+    6.45,
+    207.35,
+    15.95
+   ],
+   "placement": "sketched",
+   "door_side": "E"
   },
   {
    "key": "STORE-1",
    "label": "Storage",
    "type": "STORE",
    "min_m2": 30,
-   "rect": null
+   "rect": [
+    214.9,
+    7.95,
+    218.75,
+    16.65
+   ],
+   "placement": "sketched",
+   "annex": [
+    "D"
+   ],
+   "door_side": "N"
   },
   {
    "key": "WC-1",
    "label": "WC and shower",
    "type": "WC",
    "min_m2": null,
-   "rect": null
+   "rect": [
+    217.25,
+    18.02,
+    220.9,
+    21.1
+   ]
   },
   {
    "key": "SR-1",
@@ -116,7 +166,13 @@
    "label": "Open office",
    "type": "OPEN",
    "min_m2": 60,
-   "rect": null
+   "rect": [
+    202.3,
+    0.4,
+    213.9,
+    6.4
+   ],
+   "placement": "sketched"
   }
  ]
 }

@@ -24,6 +24,17 @@ def run_layout(brief_path: Path, debug: bool, render: str = "") -> int:
         print(f"  ({attempts} arrangements tried)")
     if ctx is None:
         print(f"  REFUSED  {report['checks'][0]['problems'][0]}")
+        partial = report.get("partial")
+        if debug and partial is not None:
+            target = out_dir / "layouts"
+            target.mkdir(exist_ok=True)
+            svg = target / f"{name}_partial.svg"
+            svg.write_text(draw.svg(fm, partial, "PARTIAL: " + report["checks"][0]["problems"][0][:70], {"ok": False}))
+            draw.to_png(svg, target / f"{name}_partial.png")
+            if partial.reserved is not None:
+                print("  reserved open office:", [round(v, 2) for v in partial.reserved.bounds])
+            for r in partial.rooms:
+                print(f"    {r.label or r.zone:<26}{[round(v, 1) for v in r.rect.bounds]}")
         return 1
     for c in report["checks"]:
         print(f"  {'pass' if c['ok'] else 'FAIL'}  {c['check']}")
@@ -31,6 +42,12 @@ def run_layout(brief_path: Path, debug: bool, render: str = "") -> int:
             print(f"          - {p}")
     for n in ctx.notes:
         print(f"  note  {n}")
+    w = layout.works(ctx)
+    if w["existing_walls_kept_m"]:
+        print(f"  works: demolition {w['demolished_m']:.0f} m, new walls {w['new_walls_m']:.1f} m (of which glass {w['new_glass_m']:.1f} m), "
+              f"existing rooms reused {w['existing_rooms_reused']}, left as they are {w['existing_rooms_spare']}")
+    for r in ctx.rooms:
+        print(f"    {r.label or r.zone:<26}{r.area:6.1f} m2" + (f"  (asked {r.min_m2:g})" if r.min_m2 else "") + ("  existing room " + r.existing if r.existing else "  new"))
     target = out_dir / "layouts"
     target.mkdir(exist_ok=True)
     (target / f"{name}.json").write_text(json.dumps(layout.to_json(brief, ctx, report), indent=1))
