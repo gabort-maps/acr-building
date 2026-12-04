@@ -108,6 +108,8 @@ class Context:
     swings: list
     entries: list
     core: Polygon | None = None
+    shell: Polygon | None = None        # floor inside the walls, ignoring columns
+    mullions: object = None             # window posts a new wall may land on
     pieces: list = field(default_factory=list)
     approaches: list = field(default_factory=list)   # floor in front of new doors
     annex: list = field(default_factory=list)        # floor in front of a door that opens into another room
@@ -163,6 +165,12 @@ def context(floor_model: dict, unit_id: str) -> Context:
     facade = fp.exterior.buffer(FACADE_DEPTH_M, cap_style=2, join_style=2)
     free = unit.difference(structure.buffer(0.001)).difference(facade).simplify(0.01)
     free = max(getattr(free, "geoms", [free]), key=lambda g: g.area)
+    walls_only = unary_union([Polygon(w["outer"], w["holes"]) for w in floor_model["walls"]])
+    shell = unit.difference(walls_only.buffer(0.001)).difference(facade).simplify(0.01)   # columns may stand inside a room
+    shell = max(getattr(shell, "geoms", [shell]), key=lambda g: g.area)
+    edge = fp.exterior
+    mullions = [LineString([a, b]) for a, b in floor_model["windows"]
+                if 0.03 < math.dist(a, b) < 0.5 and edge.distance(Point(a)) < 0.6]
     core = Polygon(floor_model["core"]["polygon"]) if floor_model.get("core") else None
     swings, entries = [], []
     for cx, cy, r, a0, a1 in floor_model["door_swings"]:
@@ -179,7 +187,8 @@ def context(floor_model: dict, unit_id: str) -> Context:
             entries.append(s.centroid if s.area >= 0.05 else Point(cx, cy))
     entries += [Point(e["at"]) for e in u.get("entrances", [])]      # named in the building config
     return Context(unit=unit, free=free, band=unit.difference(unit.buffer(-0.5, join_style=2)),
-                   swings=swings, entries=entries, core=core)
+                   swings=swings, entries=entries, core=core, shell=shell,
+                   mullions=unary_union(mullions) if mullions else None)
 
 
 def edge_kinds(ctx: Context, a, b, outward):
@@ -358,8 +367,6 @@ def side_chairs(f, zone, u0, u1, v_table0, v_table1, per_side, heads, target):
 
 def mod_of2(f, W, D, zone, e, enc):
     """Manager office: desk with its back to the u=W wall, meeting table along the v=D wall, door in the u=0 wall."""
-    if e["u0"][4] < 0.5:
-        return None
     dv0, dv1 = D - 4.6, D - 2.8                      # 0.6 chairs, 0.7 table, 0.6 chairs, 0.9 passage, 1.8 desk
     desk = f.rect(W - 1.8, dv0, W - 1.0, dv1)
     dc = desk
@@ -376,6 +383,8 @@ def mod_of2(f, W, D, zone, e, enc):
         pieces.append(Piece("pedestal", f.rect(W - 0.58, 0.02, W - 0.02, 0.62), zone))
     width = RULES["door"][enc["door"]]
     d0 = max(0.1, D - 2.8 - width - 0.2)             # in front of the desk, clear of the meeting chairs
+    if _door(e, enc, "u0", d0, d0 + width) is None:
+        return None
     score = 2 * e["u1"][3] + e["v1"][4] + e["v1"][3] + 2 * max(_facade(e).values())
     return pieces, ("u0", (d0, d0 + width)), {"u0": enc["wall"], "u1": enc["wall"], "v0": enc["wall"], "v1": enc["wall"]}, score
 
@@ -455,6 +464,12 @@ SIDES = {"W": ((0, 0), (0, 1), (-1, 0)), "E": ((1, 0), (1, 1), (1, 0)), "S": ((0
 
 def add_existing_rooms(ctx: Context, unit_model: dict):
     """Register the rooms that already stand. Their walls are kept: the engine never removes one."""
+    extra = [LineString(w).buffer(0.15, cap_style=2) for w in (unit_model.get("existing_walls") or {}).get("walls", [])]
+    for w in (unit_model.get("existing_walls") or {}).get("walls", []):
+        ctx.partitions.append(Partition(tuple(w[0]), tuple(w[1]), "AW", "EX-wall", existing=True))
+    if extra:
+        ctx.free = max(getattr(ctx.free.difference(unary_union(extra)), "geoms", [ctx.free.difference(unary_union(extra))]), key=lambda g: g.area)
+        ctx.shell = max(getattr(ctx.shell.difference(unary_union(extra)), "geoms", [ctx.shell.difference(unary_union(extra))]), key=lambda g: g.area)
     cfg = unit_model.get("existing_rooms")
     if not cfg:
         return
@@ -488,6 +503,8 @@ def add_existing_rooms(ctx: Context, unit_model: dict):
     if made:
         ctx.free = ctx.free.difference(unary_union(made))
         ctx.free = max(getattr(ctx.free, "geoms", [ctx.free]), key=lambda g: g.area)
+        ctx.shell = ctx.shell.difference(unary_union(made))
+        ctx.shell = max(getattr(ctx.shell, "geoms", [ctx.shell]), key=lambda g: g.area)
     for r in cfg["rooms"]:
         x0, y0, x1, y1 = r["rect"]
         shell = box(x0, y0, x1, y1)
@@ -509,7 +526,7 @@ def furnish_existing(ctx: Context, room: Room, zone: dict, builder, enc) -> bool
             if not built:
                 continue
             pieces, _, _, score = built
-            trial = Context(ctx.unit, room.rect, ctx.band, own, [], None, [])
+            trial = Context(ctx.unit, room.rect, ctx.band, own, [], None, None, None, [])
             if conflicts(trial, pieces, room.rect):
                 continue
             if best is None or score > best[0]:
@@ -529,8 +546,8 @@ def reserve_open_office(ctx: Context, zone: dict):
     # Columns may stand inside an open office, so they do not break up the floor here.
     region = unary_union([Polygon(g.exterior, [h for h in g.interiors if Polygon(h).area > 2.0])
                           for g in getattr(ctx.open_floor(), "geoms", [ctx.open_floor()]) if g.geom_type == "Polygon"])
-    if zone.get("rect"):                                   # sketched: take the clear floor inside the sketch
-        got = region.intersection(box(*zone["rect"]))
+    if zone.get("rect") or zone.get("polygon"):            # sketched: take the clear floor inside the sketch
+        got = region.intersection(Polygon(zone["polygon"]) if zone.get("polygon") else box(*zone["rect"]))
         got = max((g for g in getattr(got, "geoms", [got]) if g.geom_type == "Polygon"), key=lambda g: g.area, default=None)
         if got is None or got.area < zone["min_m2"] - 1e-6:
             raise CannotPlace(f"{zone['label']}: the sketched area gives {0.0 if got is None else got.area:.1f} m2 of clear floor, "
@@ -568,6 +585,14 @@ def doors_connected(ctx: Context, extra_shell=None, extra_approach=None) -> bool
     return all(ap.intersects(reach) for ap in ctx.approaches + ([extra_approach] if extra_approach is not None else []))
 
 
+def on_glazing(ctx: Context, end) -> bool:
+    """True if a wall ending here would meet glass: not a wall, not a pillar, not a window post."""
+    p = Point(end)
+    if not ctx.band.contains(p) or not ctx.free.contains(p.buffer(0.12)):
+        return False
+    return ctx.mullions is None or ctx.mullions.distance(p) > 0.12
+
+
 def area_sizes(min_m2: float, min_side: float = 2.4):
     """Room sizes that give at least min_m2, at a few proportions, both ways round."""
     out = []
@@ -584,12 +609,32 @@ def _facade(e):
     return {n: e[n][2].count("facade") / len(e[n][2]) for n in e}
 
 
-def _door(e, enc, edge, lo, hi):
-    """A door of the brief's type on an edge, within [lo, hi] along it, if that edge opens onto the office."""
+def _door(e, enc, edge, lo, hi, at_end=False):
+    """A door of the brief's type on an edge, at the start or the end of [lo, hi], where that stretch faces open floor."""
     width = RULES["door"][enc["door"]]
-    if e[edge][4] < 0.5 or hi - lo < width:
+    if hi - lo < width:
         return None
-    return edge, (lo, lo + width)
+    A, B, kinds = e[edge][0], e[edge][1], e[edge][2]
+    for k in range(13):                      # slide up to 1.2 m along the wall to the first clear stretch
+        d = 0.1 * k
+        span = (hi - width - d, hi - d) if at_end else (lo + d, lo + d + width)
+        if span[0] < lo - 1e-9 or span[1] > hi + 1e-9:
+            return None
+        if A is None:
+            return edge, span
+        n, length = len(kinds), math.dist(A, B)
+        i0, i1 = max(0, int(span[0] / length * n)), min(n, int(math.ceil(span[1] / length * n)))
+        part = kinds[i0:i1]
+        if part and part.count("open") == len(part):
+            return edge, span
+    return None
+
+
+def _door_variants(e, enc, var, D, W, u_lo=0.15, v_lo=0.15, v_hi=None):
+    """Four places for a door: on the u0 wall or the v0 wall, at either end."""
+    v_hi = W - 0.15 if v_hi is None else v_hi
+    return (_door(e, enc, "u0", u_lo, D - 0.15), _door(e, enc, "v0", v_lo, v_hi),
+            _door(e, enc, "u0", u_lo, D - 0.15, True), _door(e, enc, "v0", v_lo, v_hi, True))[var]
 
 
 def mod_room(people=1, executive=False):
@@ -624,13 +669,15 @@ def mod_room(people=1, executive=False):
             for dv in (-0.4, 0.4):
                 pieces.append(chair(f, W - cz - dd - 0.45, mid + dv, (1, 0), RULES["side_chair"], zone, pieces[0].poly))
         aisle = (cz + dd + 0.05, W - cz - dd - 0.05) if rows == 2 else (0.1, W - cz - dd - (0.75 if n == 1 else 0.05))
-        door = (_door(e, enc, "v0", aisle[0], aisle[1]) if (rows == 2 or var == 1) else _door(e, enc, "u0", 0.15, D - 0.15))
+        if rows == 2 and var in (0, 2):
+            return None
+        door = _door_variants(e, enc, var, D, W, v_lo=aisle[0], v_hi=aisle[1])
         if door is None:
             return None
         fac = _facade(e)
         score = 2 * max(fac.values()) + e["u1"][3] - 0.01 * var        # a window, and a wall behind the desks
         return pieces, door, {k: enc["wall"] for k in ("u0", "u1", "v0", "v1")}, score
-    build.variants = 2
+    build.variants = 4
     return build
 
 
@@ -647,13 +694,33 @@ def mod_meet(min_m2):
         g = Frame(f.pt(0, 0), f.uy, f.ux)
         table = g.rect(v0, t0, v0 + tl, t0 + td)
         pieces = [Piece("table", table, zone)] + side_chairs(g, zone, v0, v0 + tl, t0, t0 + td, per_side, 2, table)
-        door = _door(e, enc, "u0", 0.15, D - 0.15) if var == 0 else _door(e, enc, "v0", 0.15, W - 0.15)
+        door = _door_variants(e, enc, var, D, W)
         if door is None:
             return None
         fac = _facade(e)
         return pieces, door, {k: enc["wall"] for k in ("u0", "u1", "v0", "v1")}, 2 * max(fac.values()) - 0.01 * var
-    build.variants = 2
+    build.variants = 4
     return build
+
+
+def mod_kroom(f, W, D, zone, e, enc, var=0):
+    """A small kitchen: counter and tall units along the u=W wall, a table for four, door in the v0 wall."""
+    if e["u1"][3] < 0.6 or W < 0.6 + 0.9 + 2.0 - 1e-6 or D < 3.0:
+        return None
+    pieces = [Piece("counter", f.rect(W - 0.6, 0.05, W, D - 1.25), zone), Piece("tall", f.rect(W - 0.6, D - 1.25, W, D - 0.05), zone)]
+    td, tl = 0.8, 1.6
+    t0 = (W - 0.6 - 1.0 - td) / 2 + 0.05
+    v0 = D - tl - 0.9
+    g = Frame(f.pt(0, 0), f.uy, f.ux)
+    table = g.rect(v0, t0, v0 + tl, t0 + td)
+    pieces += [Piece("table", table, zone)] + side_chairs(g, zone, v0, v0 + tl, t0, t0 + td, 2, 0, table)
+    door = _door(e, enc, "v0", 0.15, W - 0.75, at_end=(var == 1))
+    if door is None:
+        return None
+    return pieces, door, {k: enc["wall"] for k in ("u0", "u1", "v0", "v1")}, 2 * e["u1"][3] - 0.01 * var
+
+
+mod_kroom.variants = 2
 
 
 def mod_storage(ctx):
@@ -662,7 +729,9 @@ def mod_storage(ctx):
         door = _door(e, {"door": "HD"}, "u0", 0.15, D - 0.15) if var == 0 else _door(e, {"door": "HD"}, "v0", 0.15, W - 0.6)
         if door is None:
             return None
-        pieces = [Piece("shelf", f.rect(W - 0.45, 0.05, W, D - 0.05), zone), Piece("shelf", f.rect(1.3, D - 0.45, W - 0.5, D), zone)]
+        pieces = [Piece("shelf", f.rect(W - 0.45, 0.05, W, D - 0.05), zone)]
+        if W > 2.4:
+            pieces.append(Piece("shelf", f.rect(1.3, D - 0.45, W - 0.5, D), zone))
         fac = _facade(e)
         near = 1.0 if ctx.core is not None and f.rect(0, 0, W, D).distance(ctx.core) < 0.6 else 0.0
         return pieces, door, {k: "PW" for k in ("u0", "u1", "v0", "v1")}, -3 * sum(fac.values()) + near - 0.01 * var
@@ -744,7 +813,15 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
             w, h = math.floor((fit[2] - fit[0] - 0.03) * 10) / 10, math.floor((fit[3] - fit[1] - 0.03) * 10) / 10   # 3 cm slack
             extra = [(w, math.ceil(zone["min_m2"] / w * 10 - 1e-9) / 10), (math.ceil(zone["min_m2"] / h * 10 - 1e-9) / 10, h)]
             sizes = list(sizes) + [sz for sz in extra if sz[0] <= w + 1e-6 and sz[1] <= h + 1e-6 and sz not in sizes]
-    rects, lir = candidate_rects(region, sketched, sizes or (tuple(pref), tuple(pref[::-1])), shrink=sizes is None)
+    if zone.get("exact"):                                  # the sketch is the room: walls land where it says
+        x0, y0, x1, y1 = zone["rect"]
+        want_rect = box(x0, y0, x1, y1)
+        taken = unary_union([(r.shell if r.shell is not None else r.rect).buffer(0.04) for r in ctx.rooms]) if ctx.rooms else None
+        if not ctx.shell.buffer(0.02).covers(want_rect) or (taken is not None and want_rect.intersection(taken).area > 1e-3):
+            raise CannotPlace(f"{zone['label']}: the sketched room runs into a wall or another room")
+        rects, lir = [(x0, y0, x1, y1)], None
+    else:
+        rects, lir = candidate_rects(region, sketched, sizes or (tuple(pref), tuple(pref[::-1])), shrink=sizes is None)
     found = {}                                        # one best arrangement per room position
     why = {}
     def no(reason):
@@ -766,13 +843,22 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
                 if want and (round(out[0]), round(out[1])) != want:
                     no("door not on the side asked for")
                     continue
+                if zone.get("door_at"):
+                    A_, B_ = edges[door_edge][0], edges[door_edge][1]
+                    L_ = math.dist(A_, B_)
+                    mid_t = (door_span[0] + door_span[1]) / 2 / L_
+                    mid = (A_[0] + (B_[0] - A_[0]) * mid_t, A_[1] + (B_[1] - A_[1]) * mid_t)
+                    if math.dist(mid, zone["door_at"]) > 0.9:
+                        no("door not where asked")
+                        continue
                 parts, doors = build_partitions(edges, walls, zone["key"], door_edge, door_span, enc["door"], f, (-out[0], -out[1]))
                 rect = box(X0, Y0, X1, Y1)
+                floor_in = rect.intersection(ctx.free) if zone.get("exact") else rect
                 da, db = doors[0].a, doors[0].b
                 approach = Polygon([da, db, (db[0] + out[0], db[1] + out[1]), (da[0] + out[0], da[1] + out[1])])
-                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, list(ctx.pieces))
+                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, None, None, list(ctx.pieces))
                 trial.annex = ctx.annex
-                clash = conflicts(trial, pieces, rect)
+                clash = conflicts(trial, pieces, floor_in)
                 if clash:
                     no("furniture " + clash)
                     continue
@@ -788,8 +874,7 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
                         any(approach.intersection(r.rect.buffer(CL["partition"], join_style=2)).area > 1e-4 for r in ctx.rooms):
                     no("would block another room's door")
                     continue                                  # nor may rooms block each other's doors
-                if any(ctx.band.contains(Point(e)) and ctx.free.contains(Point(e).buffer(0.12))
-                       for w in parts for e in (w.a, w.b)):
+                if any(on_glazing(ctx, e) for w in parts for e in (w.a, w.b)):
                     no("a new wall would end on glazing")
                     continue                                  # a new wall may not end on glazing
                 # Closed sides score higher: a room in a corner needs fewer new walls.
@@ -1099,7 +1184,21 @@ def _run(brief: dict, floor_model: dict, ranks, holder) -> Context:
             ctx.annex.append(ap)
             room.label = f"{z['label']} (annex)"
             spare.remove(room)
+    for z in zones.values():                       # rooms the brief assigns to a room that already stands
+        if not z.get("existing"):
+            continue
+        room = next(r for r in ctx.rooms if r.existing == z["existing"])
+        spare.remove(room)
+        reused.add(z["key"])
+        if z.get("type") == "LABEL":
+            room.label = z["label"]
+            continue
+        builder = mod_storage(ctx) if z.get("type") == "STORE" else mod_room(z.get("people", 1), z.get("executive", False))
+        if not furnish_existing(ctx, room, z, builder, enc.get("office", default)):
+            raise CannotPlace(f"{z['label']}: does not fit in existing room {z['existing']}")
     for z in sorted(zones.values(), key=lambda z: (-(z.get("min_m2") or 0), z["key"])):   # 0. reuse rooms that already stand
+        if brief.get("reuse") == "explicit" or z["key"] in reused:
+            continue
         kind, code = z.get("type"), z["key"].split("-")[0]
         if kind == "ROOM":
             builder = mod_of2 if z.get("module") == "manager" else mod_room(z.get("people", 1), z.get("executive", False))
@@ -1125,6 +1224,7 @@ def _run(brief: dict, floor_model: dict, ranks, holder) -> Context:
         if z["key"] == "WS" and z.get("min_m2"):
             reserve_open_office(ctx, z)
             z["rect"] = list(ctx.reserved.bounds)
+            z["reserved_m2"] = round(ctx.reserved.area, 1)
     for z in sketched_first:                       # 1. rooms: sketched ones first, then the largest
         if z["key"] in reused:
             continue
@@ -1140,6 +1240,8 @@ def _run(brief: dict, floor_model: dict, ranks, holder) -> Context:
             place_room(ctx, z, kind, mod_meet(z["min_m2"]), None, (4.2, 4.2), enc.get("meeting", default), rank, area_sizes(z["min_m2"], 4.2))
         elif kind == "STORE":
             place_room(ctx, z, kind, mod_storage(ctx), None, (2.4, 2.4), default, rank, area_sizes(z["min_m2"], 2.4))
+        elif kind == "KROOM":
+            place_room(ctx, z, kind, mod_kroom, (3.6, 4.5), (3.4, 3.0), enc.get("kitchen", default), rank)
         elif kind == "WC":
             place_room(ctx, z, kind, mod_wc(ctx), None, (2.5, 2.5), default, rank, (WC_SIZE, WC_SIZE[::-1]))
         elif code == "OF2":
@@ -1163,7 +1265,7 @@ def _run(brief: dict, floor_model: dict, ranks, holder) -> Context:
             rest = place_on_wall(ctx, mods, z["rect"], z["label"], building_walls_first=True, allow_rest=True, backing=0.0) if mods else []
             codes = [c for m in rest for c in m[2]] + loose_desks(brief)
             if codes:
-                place_islands(ctx, codes, z["rect"], z["label"], total)
+                place_islands(ctx, codes, z.get("desk_rect") or z["rect"], z["label"], total)
         elif code == "PB":
             place_on_wall(ctx, [box_module("booth", 1.1, 1.1, "PB") for _ in range(brief["rooms"]["PB"])], z["rect"], z["label"])
         elif code == "K" and brief["kitchen"]["type"] == "K1" and "K" not in early:
@@ -1179,7 +1281,7 @@ def _run(brief: dict, floor_model: dict, ranks, holder) -> Context:
 
 
 ROOM_CODES = ("OF1", "OF2", "M4", "M6", "M10", "K", "ST", "SR")
-ROOM_TYPES = ("ROOM", "MEET", "STORE", "WC")
+ROOM_TYPES = ("ROOM", "MEET", "STORE", "WC", "KROOM")
 MAX_ATTEMPTS = 16
 
 

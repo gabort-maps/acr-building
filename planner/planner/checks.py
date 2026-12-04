@@ -9,7 +9,7 @@ import math
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
-from .layout import CL, Context
+from .layout import CL, Context, on_glazing
 
 WALK = CL["walkway"] / 2 - 0.03   # erosion that leaves only floor a 0.9 m walkway can use
 SEAT = CL["seat_access"] / 2 - 0.03
@@ -37,14 +37,15 @@ def validate(brief: dict, ctx: Context) -> dict:
         if seats != brief["kitchen"]["seats"]:
             problems.append(f"{seats} dining seats placed, {brief['kitchen']['seats']} asked for")
     placed_zones = {p.zone for p in P}
-    problems += [f"{z['label']} was not placed" for z in brief["zones"] if z["key"] not in placed_zones]
+    problems += [f"{z['label']} was not placed" for z in brief["zones"] if z["key"] not in placed_zones and z.get("type") != "LABEL"]
     add("Everything in the brief is placed, in the numbers asked for", problems)
 
     problems = [f"{r.zone}: {r.label} is {r.area:.1f} m2, {r.min_m2:g} m2 asked for" for r in ctx.rooms
                 if r.min_m2 and r.area < r.min_m2 - 1e-6]
     for z in brief["zones"]:
-        if z["key"] == "WS" and z.get("min_m2") and ctx.open_floor().area < z["min_m2"]:
-            problems.append(f"WS: open office floor is {ctx.open_floor().area:.1f} m2, {z['min_m2']:g} m2 asked for")
+        got = ctx.reserved.area if ctx.reserved is not None else ctx.open_floor().area
+        if z["key"] == "WS" and z.get("min_m2") and got < z["min_m2"]:
+            problems.append(f"WS: open office floor is {got:.1f} m2, {z['min_m2']:g} m2 asked for")
     add("No room is smaller than asked for", problems)
 
     floor = ctx.free.buffer(0.01)
@@ -82,9 +83,9 @@ def validate(brief: dict, ctx: Context) -> dict:
     problems = []
     for w in ctx.partitions:
         for end in (w.a, w.b):
-            if ctx.band.contains(Point(end)) and ctx.free.contains(Point(end).buffer(0.12)):
+            if not w.existing and on_glazing(ctx, end):
                 problems.append(f"{w.zone} wall ends on glazing at ({end[0]:.2f}, {end[1]:.2f})")
-    add("New walls meet a wall or a pillar, never a window", problems)
+    add("New walls meet a wall, a pillar or a window post, never the glass", problems)
 
     # Reachability: walk from the entrance with a 0.9 m wide body, then reach each seat.
     solid = unary_union([p.poly for p in P if p.solid] + walls) if (P or walls) else None

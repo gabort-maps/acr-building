@@ -157,6 +157,7 @@ def build_floor(building: dict, floor: dict) -> dict:
             "entrances": u.get("entrances", []),
             "views": u.get("views", []),
             "existing_rooms": u.get("existing_rooms"),
+            "existing_walls": u.get("existing_walls"),
             "wet_wall": u.get("wet_wall"),
             "wet_zone": u.get("wet_zone"),
             "check": {"on_drawn_walls": round(support, 3), "unsupported_stretches": gaps,
