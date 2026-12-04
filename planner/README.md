@@ -61,6 +61,13 @@ table, walls meeting walls, and a 0.9 m route from the entrance to every room,
 desk and seat. A layout that fails any check is refused and no drawing is
 issued (`--debug` draws it anyway, marked as refused).
 
+If a check fails, `layout.solve` moves the rooms one at a time to their
+next-best position and tries again, in a fixed order, up to 16 arrangements.
+An entrance is a door between the unit and the shared core; where the drawing
+shows none, name it under the unit's `entrances` in `building.json`.
+`tests/test_all_units.py` runs a standard brief on every unit at two fit-out
+levels and must stay green.
+
 Sketched zones are honoured; unsketched parts are placed by the engine. Rooms
 are tucked into corners. With middle-management or executive fit-out, desks
 form T-clusters against the building's walls; otherwise, and for any that do

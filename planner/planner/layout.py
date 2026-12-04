@@ -105,10 +105,13 @@ class Context:
     rooms: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     edge_cache: dict = field(default_factory=dict)
+    floor_cache: dict = field(default_factory=dict)
 
     def open_floor(self):
-        taken = [r.rect.buffer(CL["partition"], join_style=2) for r in self.rooms]
-        return self.free.difference(unary_union(taken)) if taken else self.free
+        if self.floor_cache.get("rooms") != len(self.rooms):
+            taken = [r.rect.buffer(CL["partition"], join_style=2) for r in self.rooms]
+            self.floor_cache.update(rooms=len(self.rooms), open=self.free.difference(unary_union(taken)) if taken else self.free)
+        return self.floor_cache["open"]
 
 
 def sector(cx, cy, r, a0, a1):
@@ -137,16 +140,21 @@ def context(floor_model: dict, unit_id: str) -> Context:
     facade = fp.exterior.buffer(FACADE_DEPTH_M, cap_style=2, join_style=2)
     free = unit.difference(structure.buffer(0.001)).difference(facade).simplify(0.01)
     free = max(getattr(free, "geoms", [free]), key=lambda g: g.area)
+    core = Polygon(floor_model["core"]["polygon"]) if floor_model.get("core") else None
     swings, entries = [], []
     for cx, cy, r, a0, a1 in floor_model["door_swings"]:
         if not 0.5 <= r <= 1.3 or unit.exterior.distance(Point(cx, cy)) > 0.6:
             continue
-        s = sector(cx, cy, r, a0, a1).intersection(unit)
-        if s.area < 0.05:
-            continue
-        swings.append(s)
-        if fp.exterior.distance(Point(cx, cy)) > 1.0:   # a door in the core wall, not in the facade
-            entries.append(s)
+        whole = sector(cx, cy, r, a0, a1)
+        s = whole.intersection(unit)
+        if s.area >= 0.05:
+            swings.append(s)
+        # An entrance is a door between the unit and the shared core. Without a
+        # core outline, fall back to "a door that is not in the facade".
+        shared = core.distance(Point(cx, cy)) < 0.3 if core is not None else fp.exterior.distance(Point(cx, cy)) > 1.0
+        if shared:
+            entries.append(s.centroid if s.area >= 0.05 else Point(cx, cy))
+    entries += [Point(e["at"]) for e in u.get("entrances", [])]      # named in the building config
     return Context(unit=unit, free=free, band=unit.difference(unit.buffer(-0.5, join_style=2)),
                    swings=swings, entries=entries)
 
@@ -190,27 +198,35 @@ def largest_rect(region) -> tuple | None:
 
 def conflicts(ctx: Context, new: list, floor) -> str | None:
     """Why these pieces cannot go here, or None if they can."""
-    inside = prep(floor.buffer(0.01))
+    def hit(a, b):
+        ax0, ay0, ax1, ay1 = a.bounds
+        bx0, by0, bx1, by1 = b.bounds
+        return ax0 < bx1 and bx0 < ax1 and ay0 < by1 and by0 < ay1 and a.intersection(b).area > 1e-4
+
+    key = id(floor)
+    if ctx.floor_cache.get("key") != key:
+        ctx.floor_cache.update(key=key, prep=prep(floor.buffer(0.01)), keep=floor)
+    inside = ctx.floor_cache["prep"]
     old_bodies = [p.poly for p in ctx.pieces]
     old_solids = [p.poly for p in ctx.pieces if p.solid]
     old_clear = [p.clear for p in ctx.pieces if p.clear is not None]
     for p in new:
         if not inside.covers(p.poly):
             return "outside the free floor"
-        if any(p.poly.intersection(s).area > 1e-4 for s in ctx.swings + [d.swing for d in ctx.doors if d.swing]):
+        if any(hit(p.poly, s) for s in ctx.swings + [d.swing for d in ctx.doors if d.swing]):
             return "inside a door swing"
-        if any(p.poly.intersection(s).area > 1e-4 for s in ctx.approaches):
+        if any(hit(p.poly, s) for s in ctx.approaches):
             return "in front of a door"
-        if p.solid and any(p.poly.intersection(s).area > 1e-4 for s in ctx.aisles):
+        if p.solid and any(hit(p.poly, s) for s in ctx.aisles):
             return "in an aisle"
-        if any(p.poly.intersection(o).area > 1e-4 for o in old_bodies):
+        if any(hit(p.poly, o) for o in old_bodies):
             return "overlaps another piece"
-        if p.solid and any(p.poly.intersection(c).area > 1e-4 for c in old_clear):
+        if p.solid and any(hit(p.poly, c) for c in old_clear):
             return "takes another piece's clearance"
         if p.clear is not None:
             if not inside.covers(p.clear):
                 return "clearance reaches outside the free floor"
-            if any(p.clear.intersection(o).area > 1e-4 for o in old_solids):
+            if any(hit(p.clear, o) for o in old_solids):
                 return "clearance is blocked"
     return None
 
@@ -429,7 +445,7 @@ def candidate_rects(region, sketched: bool, sizes):
     return out, lir
 
 
-def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc):
+def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc, rank=0):
     region = ctx.open_floor()
     sketched = bool(zone.get("rect"))
     if sketched:
@@ -438,7 +454,7 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc)
     if region.area < 1:
         raise CannotPlace(f"{zone['label']}: no clear floor in the sketched area")
     rects, lir = candidate_rects(region, sketched, (tuple(pref), tuple(pref[::-1])))
-    best = None
+    found = {}                                        # one best arrangement per room position
     for X0, Y0, X1, Y1 in rects:
         for f, W, D in room_frames(X0, Y0, X1, Y1):
             if W < minimum[0] - 1e-6 or D < minimum[1] - 1e-6:
@@ -466,13 +482,17 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc)
                 # Closed sides score higher: a room in a corner needs fewer new walls.
                 closed = sum(1 - edges[n][4] for n in edges)
                 key = (round(score + closed, 3), round((X1 - X0) * (Y1 - Y0), 2))
-                if best is None or key > best[0]:
-                    best = (key, pieces, parts, doors, rect, approach)
-    if best is None:
+                spot = (round(X0, 2), round(Y0, 2), round(X1, 2), round(Y1, 2))
+                if spot not in found or key > found[spot][0]:
+                    found[spot] = (key, pieces, parts, doors, rect, approach)
+    ranked = sorted(found.items(), key=lambda kv: (-kv[1][0][0], -kv[1][0][1], kv[0]))
+    if not ranked:
         offer = f"; the sketched area offers {lir[2] - lir[0]:.1f} x {lir[3] - lir[1]:.1f} m" if lir else ""
         raise CannotPlace(f"{zone['label']}: needs at least {minimum[0]:.1f} x {minimum[1]:.1f} m of clear floor "
                           f"with one side open to the office{offer}")
-    _, pieces, parts, doors, rect, approach = best
+    if rank >= len(ranked):
+        raise CannotPlace(f"{zone['label']}: no further position to try")
+    _, pieces, parts, doors, rect, approach = ranked[rank][1]
     ctx.approaches.append(approach)
     ctx.pieces += pieces
     ctx.partitions += parts
@@ -712,12 +732,14 @@ def loose_desks(brief: dict):
 
 # -------------------------------------------------------------------- main
 
-def run(brief: dict, floor_model: dict) -> Context:
+def run(brief: dict, floor_model: dict, ranks: dict | None = None) -> Context:
+    """One deterministic attempt. ranks picks the n-th best position for a room (0 = best)."""
     if brief.get("schema") != "planner.brief/1":
         raise CannotPlace("not a planner.brief/1 brief")
     if brief["floor_drawing_sha256"] != floor_model["source"]["sha256"]:
         raise CannotPlace("the brief was written for a different version of the floor drawing; refill the form")
     ctx = context(floor_model, brief["unit"])
+    ranks = ranks or {}
     zones = {z["key"]: z for z in brief["zones"]}
     enc = brief.get("enclosures", {})
     default = {"wall": "PW", "door": "HD"}
@@ -726,16 +748,16 @@ def run(brief: dict, floor_model: dict) -> Context:
     for z in sketched_first:                       # 1. rooms, sketched ones first
         code = z["key"].split("-")[0]
         if code == "OF2":
-            place_room(ctx, z, code, mod_of2, RULES["rooms"]["OF2"]["pref"], RULES["rooms"]["OF2"]["min"], enc.get("office", default))
+            place_room(ctx, z, code, mod_of2, RULES["rooms"]["OF2"]["pref"], RULES["rooms"]["OF2"]["min"], enc.get("office", default), rank=ranks.get(z["key"], 0))
         elif code == "OF1":
-            place_room(ctx, z, code, mod_of1, RULES["rooms"]["OF1"]["pref"], RULES["rooms"]["OF1"]["min"], enc.get("office", default))
+            place_room(ctx, z, code, mod_of1, RULES["rooms"]["OF1"]["pref"], RULES["rooms"]["OF1"]["min"], enc.get("office", default), rank=ranks.get(z["key"], 0))
         elif code in ("M4", "M6", "M10"):
-            place_room(ctx, z, code, mod_meeting(code), RULES["rooms"][code]["pref"], RULES["rooms"][code]["min"], enc.get("meeting", default))
+            place_room(ctx, z, code, mod_meeting(code), RULES["rooms"][code]["pref"], RULES["rooms"][code]["min"], enc.get("meeting", default), rank=ranks.get(z["key"], 0))
         elif code == "K" and brief["kitchen"]["type"] == "K2":
             builder, pref, minimum = mod_kitchen(brief["kitchen"]["seats"])
-            place_room(ctx, z, code, builder, pref, minimum, enc.get("kitchen", {"wall": "GW", "door": "SD"}))
+            place_room(ctx, z, code, builder, pref, minimum, enc.get("kitchen", {"wall": "GW", "door": "SD"}), rank=ranks.get(z["key"], 0))
         elif code in ("ST", "SR"):
-            place_room(ctx, z, code, mod_store, RULES["rooms"][code]["pref"], RULES["rooms"][code]["min"], default)
+            place_room(ctx, z, code, mod_store, RULES["rooms"][code]["pref"], RULES["rooms"][code]["min"], default, rank=ranks.get(z["key"], 0))
 
     for z in sketched_first:                       # 2. everything that stands against a wall
         code = z["key"].split("-")[0]
@@ -758,6 +780,53 @@ def run(brief: dict, floor_model: dict) -> Context:
     if brief.get("terrace"):
         ctx.notes.append("Terrace furniture is not placed: the terrace outline is not in the floor model yet.")
     return ctx
+
+
+ROOM_CODES = ("OF1", "OF2", "M4", "M6", "M10", "K", "ST", "SR")
+MAX_ATTEMPTS = 16
+
+
+def solve(brief: dict, floor_model: dict):
+    """Find a layout that passes every check.
+
+    The first attempt uses the best position for every room. If a check fails,
+    or something cannot be placed, the rooms are moved one at a time to their
+    next-best position, rooms named in the failure first. The order is fixed,
+    so the same brief always ends at the same layout. Returns
+    (context, report, attempts); context is None if nothing could be placed.
+    """
+    from . import checks                       # checks imports this module
+    rooms = [z["key"] for z in brief["zones"] if z["key"].split("-")[0] in ROOM_CODES
+             and not (z["key"] == "K" and brief["kitchen"]["type"] != "K2")]
+    first, tried, queue = None, set(), [{}]
+    attempts = 0
+    while queue and attempts < MAX_ATTEMPTS:
+        ranks = queue.pop(0)
+        sig = tuple(sorted(ranks.items()))
+        if sig in tried:
+            continue
+        tried.add(sig)
+        attempts += 1
+        blamed = []
+        try:
+            ctx = run(brief, floor_model, ranks)
+            report = checks.validate(brief, ctx)
+            if report["ok"]:
+                return ctx, report, attempts
+            blamed = [z for c in report["checks"] for z in c["zones"]]
+            if first is None:
+                first = (ctx, report)
+        except CannotPlace as e:
+            if "no further position" in str(e):
+                continue
+            if first is None:
+                first = (None, {"ok": False, "checks": [{"check": "Everything can be placed", "ok": False,
+                                                         "problems": [str(e)], "zones": []}]})
+        order = [z for z in rooms if z in blamed] + [z for z in rooms if z not in blamed]
+        for z in order:
+            queue.append({**ranks, z: ranks.get(z, 0) + 1})
+    ctx, report = first
+    return ctx, report, attempts
 
 
 def to_json(brief: dict, ctx: Context, report: dict) -> dict:

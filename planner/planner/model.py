@@ -154,6 +154,7 @@ def build_floor(building: dict, floor: dict) -> dict:
             "area_m2": round(poly.area, 3),
             "area_label_m2": round_area(poly.area, building["area_rules"]["rounding"]),
             "outline_source": outline["source"],
+            "entrances": u.get("entrances", []),
             "check": {"on_drawn_walls": round(support, 3), "unsupported_stretches": gaps,
                       "inside_proposed_footprint": round(overlap, 4)},
         })

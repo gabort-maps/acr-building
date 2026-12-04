@@ -22,8 +22,11 @@ def _parts(g):
 def validate(brief: dict, ctx: Context) -> dict:
     out = []
 
+    known = sorted((z["key"] for z in brief["zones"]), key=len, reverse=True)
+
     def add(name, problems):
-        out.append({"check": name, "ok": not problems, "problems": problems[:12]})
+        zones = sorted({k for p in problems for k in known if k in p})
+        out.append({"check": name, "ok": not problems, "problems": problems[:12], "zones": zones})
 
     P = ctx.pieces
     desks = sum(1 for p in P if p.kind == "desk" and p.workstation)
@@ -83,7 +86,7 @@ def validate(brief: dict, ctx: Context) -> dict:
     if not ctx.entries:
         problems.append("no entrance door found for this unit in the drawing")
     else:
-        seeds = [e.centroid for e in ctx.entries]
+        seeds = ctx.entries
         wide = [g for g in _parts(walkable.buffer(-WALK)) if any(g.distance(s) < 0.8 for s in seeds)]
         if not wide:
             problems.append("the entrance is blocked")

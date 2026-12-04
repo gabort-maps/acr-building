@@ -19,8 +19,7 @@ def load(name):
 @pytest.mark.parametrize("name", ["example_4_S.json", "test_a_1_S.json"])
 def test_brief_gives_a_layout_that_passes_every_check(name):
     brief, fm = load(name)
-    ctx = layout.run(brief, fm)
-    report = checks.validate(brief, ctx)
+    ctx, report, _ = layout.solve(brief, fm)
     assert report["ok"], [c for c in report["checks"] if not c["ok"]]
 
 
@@ -45,9 +44,9 @@ def test_example_matches_the_built_layout():
 def test_overfull_brief_is_refused_with_a_reason():
     brief, fm = load("test_b_1_N.json")
     brief["workstations"] = {"WS2": 90}
-    with pytest.raises(layout.CannotPlace) as e:
-        layout.run(brief, fm)
-    assert "more do not" in str(e.value)
+    ctx, report, _ = layout.solve(brief, fm)
+    assert ctx is None and not report["ok"]
+    assert "more do not" in report["checks"][0]["problems"][0]
 
 
 def test_brief_for_another_drawing_version_is_refused():

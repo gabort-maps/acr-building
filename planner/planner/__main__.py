@@ -19,12 +19,12 @@ def run_layout(brief_path: Path, debug: bool) -> int:
     fm = json.loads((out_dir / f"floor_{brief['floor']}.json").read_text())
     name = re.sub(r"[^a-z0-9]+", "_", (brief.get("reference") or brief_path.stem).lower()).strip("_")
     print(f"{brief.get('reference') or brief_path.name}: floor {brief['floor']}, unit {brief['unit']}")
-    try:
-        ctx = layout.run(brief, fm)
-    except layout.CannotPlace as e:
-        print(f"  REFUSED  {e}")
+    ctx, report, attempts = layout.solve(brief, fm)
+    if attempts > 1:
+        print(f"  ({attempts} arrangements tried)")
+    if ctx is None:
+        print(f"  REFUSED  {report['checks'][0]['problems'][0]}")
         return 1
-    report = checks.validate(brief, ctx)
     for c in report["checks"]:
         print(f"  {'pass' if c['ok'] else 'FAIL'}  {c['check']}")
         for p in c["problems"]:
