@@ -12,7 +12,7 @@ is read from the drawing or from a config file and recomputed on every run.
 | 2. Offer sheets | Working: five A3 sheets at 1:150 for Building A, plus a layout sheet per brief |
 | 3a. Brief form (programme, fit-out, rough sketch) | Working for Building A floors 0 to 4 |
 | 3b. Layout engine that reads the brief | Working: rooms, workstations, kitchen, lounge, reception, booths. Terrace furniture not yet |
-| 4. 3D and renders | Not started |
+| 4. 3D and renders | Trial: SketchUp model exported from a checked layout (dollhouse, plan, eye-level scenes). Photoreal renders not started |
 | 5. Packaging | Not started |
 
 ## What is general and what is per building

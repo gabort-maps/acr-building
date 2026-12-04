@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from . import checks, draw, form, layout, model, sheet
+from . import checks, draw, form, layout, model, sheet, sketchup
 
 
 def run_layout(brief_path: Path, debug: bool) -> int:
@@ -43,6 +43,9 @@ def run_layout(brief_path: Path, debug: bool) -> int:
     if report["ok"]:
         pdf = sheet.layout_sheet(model.load_building(brief["building"]), fm, ctx, brief.get("reference") or "", target / f"{name}_sheet.pdf")
         print(f"  sheet:   {pdf}")
+        script = target / f"{name}_sketchup.py"
+        script.write_text(sketchup.script(fm, ctx, brief.get("views")))
+        print(f"  3D:      {script}  (build script for the SketchUp connector)")
     print("  LAYOUT OK" if report["ok"] else "  LAYOUT REFUSED: no sheet is issued")
     return 0 if report["ok"] else 1
 
