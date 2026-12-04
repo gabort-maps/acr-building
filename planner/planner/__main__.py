@@ -51,7 +51,10 @@ def run_layout(brief_path: Path, debug: bool, render: str = "") -> int:
         building = model.load_building(brief["building"])
         sun = building.get("render", {}).get("sun_time", {"day_of_year": 258, "hour": 14.5})
         job = target / f"{name}_3d.json"
-        job.write_text(json.dumps({"data": sketchup.data(fm, ctx, views), "north_angle_deg": building["north_angle_deg"],
+        ids = [f["id"] for f in building["floors"]]
+        i = ids.index(brief["floor"])
+        below = json.loads((out_dir / f"floor_{ids[i - 1]}.json").read_text()) if i > 0 else None
+        job.write_text(json.dumps({"data": sketchup.data(fm, ctx, views, below), "north_angle_deg": building["north_angle_deg"],
                                    "prefix": name, "sun_time": [sun["day_of_year"], sun["hour"]], "save_blend": True}))
         if render:
             import subprocess

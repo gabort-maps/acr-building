@@ -142,23 +142,45 @@ def furniture(S: Scene, kind, x0, y0, x1, y1, fx, fy):
             S.box("dark", lx, ly, lx + 0.05, ly + 0.05, 0.0, 0.71)
     elif kind == "chair":
         task = x1 - x0 > 0.5
-        i = 0.04
-        S.box("fabric", x0 + i, y0 + i, x1 - i, y1 - i, 0.42, 0.49)
-        b = back_strip(x0 + i, y0 + i, x1 - i, y1 - i, fx, fy, 0.05)
-        S.box("fabric", *b, 0.55 if task else 0.49, 1.00 if task else 0.88)
-        if task:                                        # gas post and a star base
-            S.disc("dark", cx, cy, 0.03, 0.06, 0.42)
+        i = 0.05
+        sx0, sy0, sx1, sy1 = x0 + i, y0 + i, x1 - i, y1 - i
+        horizontal = bool(fx)                            # the sitter looks along x
+        bk = back_strip(sx0, sy0, sx1, sy1, fx, fy, 0.035)
+        if task:
+            S.box("fabric", sx0, sy0, sx1, sy1, 0.43, 0.50)                    # seat cushion
+            S.box("dark", sx0 + 0.06, sy0 + 0.06, sx1 - 0.06, sy1 - 0.06, 0.40, 0.43)
+            inset = 0.03                                                       # mesh back in a frame
+            if horizontal:
+                S.box("mesh", bk[0], bk[1] + inset, bk[2], bk[3] - inset, 0.60, 1.02)
+                S.box("dark", (bk[0] + bk[2]) / 2 - 0.015, cy - 0.03, (bk[0] + bk[2]) / 2 + 0.015, cy + 0.03, 0.42, 0.62)
+                for ay in (sy0 - 0.02, sy1 - 0.03):                            # armrests
+                    S.box("dark", cx - 0.12, ay, cx + 0.12, ay + 0.05, 0.66, 0.69)
+                    S.box("dark", cx - 0.02, ay + 0.01, cx + 0.02, ay + 0.04, 0.45, 0.66)
+            else:
+                S.box("mesh", bk[0] + inset, bk[1], bk[2] - inset, bk[3], 0.60, 1.02)
+                S.box("dark", cx - 0.03, (bk[1] + bk[3]) / 2 - 0.015, cx + 0.03, (bk[1] + bk[3]) / 2 + 0.015, 0.42, 0.62)
+                for ax in (sx0 - 0.02, sx1 - 0.03):
+                    S.box("dark", ax, cy - 0.12, ax + 0.05, cy + 0.12, 0.66, 0.69)
+                    S.box("dark", ax + 0.01, cy - 0.02, ax + 0.04, cy + 0.02, 0.45, 0.66)
+            S.disc("steel", cx, cy, 0.025, 0.08, 0.40)                         # gas post, star base, casters
             for k in range(5):
                 ang = 2 * math.pi * k / 5 + 0.3
-                ex, ey = cx + 0.27 * math.cos(ang), cy + 0.27 * math.sin(ang)
-                S.a("common", "dark").prism([(cx - 0.02 * math.sin(ang), cy + 0.02 * math.cos(ang)), (cx + 0.02 * math.sin(ang), cy - 0.02 * math.cos(ang)),
-                                             (ex + 0.02 * math.sin(ang), ey - 0.02 * math.cos(ang)), (ex - 0.02 * math.sin(ang), ey + 0.02 * math.cos(ang))], 0.04, 0.07)
-            bx = back_strip(x0 + i, y0 + i, x1 - i, y1 - i, fx, fy, 0.03)
-            S.box("dark", (bx[0] + bx[2]) / 2 - 0.03 if fy else bx[0], (bx[1] + bx[3]) / 2 - 0.03 if fx else bx[1],
-                  (bx[0] + bx[2]) / 2 + 0.03 if fy else bx[2], (bx[1] + bx[3]) / 2 + 0.03 if fx else bx[3], 0.46, 0.60)
-        else:
-            for lx, ly in ((x0 + i, y0 + i), (x1 - i - 0.03, y0 + i), (x0 + i, y1 - i - 0.03), (x1 - i - 0.03, y1 - i - 0.03)):
-                S.box("dark", lx, ly, lx + 0.03, ly + 0.03, 0.0, 0.42)
+                ex, ey = cx + 0.28 * math.cos(ang), cy + 0.28 * math.sin(ang)
+                px, py = 0.018 * math.sin(ang), 0.018 * math.cos(ang)
+                S.a("common", "dark").prism([(cx - px, cy + py), (cx + px, cy - py), (ex + px, ey - py), (ex - px, ey + py)], 0.06, 0.09)
+                S.disc("dark", ex, ey, 0.028, 0.0, 0.06)
+        else:                                            # meeting chair: upholstered seat and back on a slim frame
+            S.box("fabric", sx0, sy0, sx1, sy1, 0.43, 0.48)
+            if horizontal:
+                S.box("fabric", bk[0], bk[1] + 0.02, bk[2], bk[3] - 0.02, 0.58, 0.86)
+                for uy in (sy0 + 0.03, sy1 - 0.05):
+                    S.box("dark", bk[0] + 0.005, uy, bk[0] + 0.025, uy + 0.02, 0.0, 0.60)
+            else:
+                S.box("fabric", bk[0] + 0.02, bk[1], bk[2] - 0.02, bk[3], 0.58, 0.86)
+                for ux in (sx0 + 0.03, sx1 - 0.05):
+                    S.box("dark", ux, bk[1] + 0.005, ux + 0.02, bk[1] + 0.025, 0.0, 0.60)
+            for lx, ly in ((sx0, sy0), (sx1 - 0.025, sy0), (sx0, sy1 - 0.025), (sx1 - 0.025, sy1 - 0.025)):
+                S.box("dark", lx, ly, lx + 0.025, ly + 0.025, 0.0, 0.43)
     elif kind == "armchair":
         S.box("fabric", x0, y0, x1, y1, 0.20, 0.42)
         S.box("fabric", *back_strip(x0, y0, x1, y1, fx, fy, 0.14), 0.42, 0.78)
@@ -170,6 +192,12 @@ def furniture(S: Scene, kind, x0, y0, x1, y1, fx, fy):
             S.box("fabric", x0, y1 - 0.08, x1, y1, 0.42, 0.60)
         for lx, ly in ((x0 + 0.04, y0 + 0.04), (x1 - 0.07, y0 + 0.04), (x0 + 0.04, y1 - 0.07), (x1 - 0.07, y1 - 0.07)):
             S.box("walnut", lx, ly, lx + 0.03, ly + 0.03, 0.0, 0.20)
+        w = back_strip(x0 - 0.2, y0 - 0.055, x1 + 0.2, y1 + 0.055, fx, fy, 0.02)   # a framed print on the wall behind
+        S.a("full", "dark").box(*w, 1.30, 2.10)
+        if fy:
+            S.a("full", "art").box(w[0] + 0.05, w[1] - 0.004 if fy < 0 else w[1], w[2] - 0.05, w[3] if fy < 0 else w[3] + 0.004, 1.35, 2.05)
+        else:
+            S.a("full", "art").box(w[0] - 0.004 if fx < 0 else w[0], w[1] + 0.05, w[2] if fx < 0 else w[2] + 0.004, w[3] - 0.05, 1.35, 2.05)
     elif kind == "round_table":
         r = (x1 - x0) / 2
         S.disc("walnut", cx, cy, r, 0.42, 0.45)
@@ -179,6 +207,12 @@ def furniture(S: Scene, kind, x0, y0, x1, y1, fx, fy):
         S.box("dark", x0 + 0.05, y0, x1, y1, 0.0, 0.10)
         S.box("kitchen", x0, y0, x1, y1, 0.10, 0.87)
         S.box("counter", x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, 0.87, 0.91)
+        if y1 - y0 > x1 - x0:                            # sink and hob along the run
+            S.box("steel", x0 + 0.10, y0 + 0.35, x1 - 0.10, y0 + 0.80, 0.905, 0.915)
+            S.box("dark", x0 + 0.06, y1 - 0.85, x1 - 0.06, y1 - 0.28, 0.905, 0.916)
+        else:
+            S.box("steel", x0 + 0.35, y0 + 0.10, x0 + 0.80, y1 - 0.10, 0.905, 0.915)
+            S.box("dark", x1 - 0.85, y0 + 0.06, x1 - 0.28, y1 - 0.06, 0.905, 0.916)
     elif kind == "tall":
         S.box("kitchen", x0, y0, x1, y1, 0.0, 2.30)
     else:
@@ -207,7 +241,7 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
     m = lambda v: v / 1000.0
     P = lambda ring: [(m(x), m(y)) for x, y in ring]
     S.mat("carpet", (0.045, 0.05, 0.06), 0.95)
-    S.mat("wall", (0.82, 0.82, 0.80), 0.85)
+    S.mat("wall", (0.80, 0.79, 0.76), 0.85)
     S.mat("ceil", (0.86, 0.86, 0.85), 0.9)
     S.mat("white", (0.9, 0.9, 0.88), 0.5)
     S.mat("frame", (0.25, 0.26, 0.27), 0.4, 0.8)
@@ -218,7 +252,11 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
     S.mat("dark", (0.03, 0.03, 0.035), 0.35)
     S.mat("kitchen", (0.13, 0.14, 0.15), 0.35)
     S.mat("counter", (0.75, 0.74, 0.72), 0.3)
-    S.mat("ground", (0.42, 0.43, 0.43), 0.9)
+    S.mat("partition", (0.80, 0.79, 0.76), 0.85)
+    S.mat("mesh", (0.06, 0.065, 0.07), 0.8)
+    S.mat("art", (0.62, 0.50, 0.38), 0.8)
+    S.mat("ground", (0.20, 0.23, 0.19), 1.0)          # land far below, not a mirror of the sky
+    S.mat("gravel", (0.30, 0.30, 0.29), 1.0)
     S.mat("light", (1, 1, 1), 0.5, emit=3.0)
     deck = S.mat("deck", (0.3, 0.27, 0.23), 0.8)
     nt = deck.node_tree
@@ -229,6 +267,29 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
     nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
     nt.links.new(mp.outputs["Vector"], ck.inputs["Vector"])
     nt.links.new(ck.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    gnd = S.mats["ground"].node_tree                                    # generic townscape texture; not the real surroundings
+    gt, gm, vo, ramp = gnd.nodes.new("ShaderNodeTexCoord"), gnd.nodes.new("ShaderNodeMapping"), gnd.nodes.new("ShaderNodeTexVoronoi"), gnd.nodes.new("ShaderNodeValToRGB")
+    gm.inputs["Scale"].default_value = (0.035, 0.035, 0.035)
+    e = ramp.color_ramp.elements
+    e[0].color, e[1].color = (0.36, 0.34, 0.31, 1), (0.30, 0.36, 0.26, 1)
+    e[0].position, e[1].position = 0.0, 1.0
+    for pos, col in ((0.35, (0.46, 0.40, 0.35, 1)), (0.6, (0.40, 0.41, 0.42, 1)), (0.8, (0.33, 0.38, 0.29, 1))):
+        ramp.color_ramp.elements.new(pos).color = col
+    ramp.color_ramp.interpolation = "CONSTANT"
+    gnd.links.new(gt.outputs["Object"], gm.inputs["Vector"])
+    gnd.links.new(gm.outputs["Vector"], vo.inputs["Vector"])
+    gnd.links.new(vo.outputs["Color"], ramp.inputs["Fac"])
+    gnd.links.new(ramp.outputs["Color"], gnd.nodes["Principled BSDF"].inputs["Base Color"])
+    ceil = S.mats["ceil"].node_tree                                     # 600 mm ceiling tiles
+    ct, br = ceil.nodes.new("ShaderNodeTexCoord"), ceil.nodes.new("ShaderNodeTexBrick")
+    br.offset = 0.0
+    br.inputs["Scale"].default_value = 1.0
+    br.inputs["Brick Width"].default_value, br.inputs["Row Height"].default_value = 0.6, 0.6
+    br.inputs["Mortar Size"].default_value = 0.008
+    br.inputs["Color1"].default_value, br.inputs["Color2"].default_value = (0.86, 0.86, 0.85, 1), (0.84, 0.84, 0.83, 1)
+    br.inputs["Mortar"].default_value = (0.55, 0.56, 0.57, 1)
+    ceil.links.new(ct.outputs["Object"], br.inputs["Vector"])
+    ceil.links.new(br.outputs["Color"], ceil.nodes["Principled BSDF"].inputs["Base Color"])
     # Glass that lets daylight through without slow caustics.
     g = S.mat("glass", (0.9, 0.95, 0.97), 0.02, trans=1.0)
     nt = g.node_tree
@@ -278,11 +339,10 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
                 for i in range(n + 1):
                     px = x0 + (x1 - x0) * i / n
                     S.box("walnut", px - 0.025, y0 - 0.04, px + 0.025, y0 + 0.04, 0.0, CEIL)
-        elif vertical:
-            S.box("white", x0 - 0.05, y0, x0 + 0.05, y1, 0.0, CEIL)
-        else:
-            S.box("white", x0, y0 - 0.05, x1, y0 + 0.05, 0.0, CEIL)
-    for kind, ax, ay, bx, by in D["doors"]:              # head above each new door; sliding leaf beside its opening
+    for ring in D["part_rings"]:
+        S.prism("partition", P(ring), 0.0, CEIL)
+    for row in D["doors"]:
+        kind, ax, ay, bx, by = row[:5]              # head above each new door; sliding leaf beside its opening
         ax, ay, bx, by = m(ax), m(ay), m(bx), m(by)
         x0, x1, y0, y1 = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
         vertical = x1 - x0 < 0.005
@@ -293,10 +353,17 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
             else:
                 S.box("glass", x1, y0 + 0.07, x1 + (x1 - x0), y0 + 0.09, 0.02, 2.2)
                 S.box("walnut", x0, y0 + 0.05, x1 + (x1 - x0), y0 + 0.11, 2.2, 2.26)
-        elif vertical:
-            S.box("white", x0 - 0.05, y0, x0 + 0.05, y1, 2.10, CEIL)
         else:
-            S.box("white", x0, y0 - 0.05, x1, y0 + 0.05, 2.10, CEIL)
+            if vertical:
+                S.box("partition", x0 - 0.05, y0, x0 + 0.05, y1, 2.10, CEIL)
+            else:
+                S.box("partition", x0, y0 - 0.05, x1, y0 + 0.05, 2.10, CEIL)
+            if len(row) == 9:                            # door leaf, standing open
+                hx, hy, tx, ty = m(row[5]), m(row[6]), m(row[7]), m(row[8])
+                if abs(tx - hx) > abs(ty - hy):
+                    S.box("walnut", min(hx, tx), hy - 0.02, max(hx, tx), hy + 0.02, 0.01, 2.08)
+                else:
+                    S.box("walnut", hx - 0.02, min(hy, ty), hx + 0.02, max(hy, ty), 0.01, 2.08)
     for x0, y0, x1, y1 in D["rails"]:                    # railing: posts every 1.2 m, top rail, four rods
         a, b = Vector((m(x0), m(y0))), Vector((m(x1), m(y1)))
         n = max(1, math.ceil((b - a).length / 1.2))
@@ -312,8 +379,10 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
         x, y = m(x), m(y)
         S.a("full", "light").box(x - 0.3, y - 0.3, x + 0.3, y + 0.3, CEIL - 0.012, CEIL - 0.002)
     ex, ey = m(D["extent"][0]), m(D["extent"][1])
-    S.a("common", "ground").box(-60, -60, ex + 60, ey + 60, -0.9, -0.7)
-    S.flush(bevel=("oak", "walnut", "fabric", "kitchen", "counter", "white"))
+    S.a("common", "ground").box(-6000, -6000, ex + 6000, ey + 6000, -17.2, -17.0)
+    for ring in D.get("roof", []):
+        S.a("common", "gravel").prism(P(ring), -17.0, -0.28)
+    S.flush(bevel=("oak", "walnut", "fabric", "kitchen", "counter", "white", "mesh"))
     for x, y in D["lights"]:
         ld = bpy.data.lights.new("ceiling", "AREA")
         ld.size, ld.energy, ld.color = 0.6, 38, (1, 0.96, 0.9)
@@ -347,7 +416,7 @@ def build(D: dict, north_deg: float, sun_time=(258, 14.5)) -> Scene:
 
 def camera(S: Scene, name, eye, target, lens=20.0, ortho=None):
     cd = bpy.data.cameras.new(name)
-    cd.clip_start = 0.05
+    cd.clip_start, cd.clip_end = 0.05, 20000.0      # the land below must not be clipped away
     if ortho:
         cd.type, cd.ortho_scale = "ORTHO", ortho
     else:
@@ -359,12 +428,14 @@ def camera(S: Scene, name, eye, target, lens=20.0, ortho=None):
     return c
 
 
-def render(S: Scene, cam, path: Path, size, samples, cutaway: bool):
+def render(S: Scene, cam, path: Path, size, samples, cutaway: bool, flat: bool = False):
     sc = S.sc
     S.cols["full"].hide_render = cutaway
     S.cols["cut"].hide_render = not cutaway
     sc.camera = cam
     sc.world = S.worlds["studio" if cutaway else "sky"]
+    bpy.data.objects["Sun"].hide_render = flat           # the plan is lit evenly from above, without cast sun shadows
+    S.worlds["studio"].node_tree.nodes["Background"].inputs[1].default_value = 1.1 if flat else 0.55
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.cycles.samples = samples
@@ -376,7 +447,7 @@ def render(S: Scene, cam, path: Path, size, samples, cutaway: bool):
         sc.view_settings.look = "AgX - Medium High Contrast"
     except TypeError:
         pass
-    sc.view_settings.exposure = -0.9 if cutaway else -0.35
+    sc.view_settings.exposure = (-0.4 if flat else -0.9) if cutaway else -0.35
     sc.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
@@ -406,7 +477,7 @@ def main(data_path: str, out_dir: str, preview: bool):
         slug = "".join(ch if ch.isalnum() else "_" for ch in name.lower()).strip("_")
         if only and slug not in only:
             continue
-        render(S, cam, out / f"{job['prefix']}_{slug}.png", size, samples, cutaway)
+        render(S, cam, out / f"{job['prefix']}_{slug}.png", size, samples, cutaway, flat=(name == "plan_colour"))
         print("rendered", slug, flush=True)
     if job.get("save_blend"):
         bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{job['prefix']}.blend"))

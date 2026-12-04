@@ -26,7 +26,7 @@ def _ccw(poly: Polygon):
     return ring
 
 
-def data(fm: dict, ctx: Context, views: list | None = None) -> dict:
+def data(fm: dict, ctx: Context, views: list | None = None, below: dict | None = None) -> dict:
     units = [Polygon(u["polygon"]["outer"]) for u in fm["units"]]
     core = Polygon(fm["core"]["polygon"]) if fm.get("core") else None
     terraces = [Polygon(t["polygon"]) for t in fm["terraces"]]
@@ -66,6 +66,9 @@ def data(fm: dict, ctx: Context, views: list | None = None) -> dict:
         pieces.append([p.kind] + q(x0, y0) + q(x1, y1) + f)
     parts = [[w.wall] + q(min(w.a[0], w.b[0]), min(w.a[1], w.b[1])) + q(max(w.a[0], w.b[0]), max(w.a[1], w.b[1]))
              for w in ctx.partitions]
+    # Solid partitions merged into outlines, so walls that meet share no coincident faces.
+    solid_parts = unary_union([w.poly for w in ctx.partitions if w.wall != "GW"]) if any(w.wall != "GW" for w in ctx.partitions) else None
+    part_rings = [ring(g.simplify(0.002)) for g in getattr(solid_parts, "geoms", [solid_parts])] if solid_parts is not None else []
     cx, cy = ctx.unit.centroid.x, ctx.unit.centroid.y
     # Railings: terrace edges that do not run along the building.
     rails = []
@@ -86,9 +89,17 @@ def data(fm: dict, ctx: Context, views: list | None = None) -> dict:
                 px, py = x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny
                 if inner.contains(Point(px, py)):
                     lights.append(q(px, py))
-    doors = [[d.kind] + q(*d.a) + q(*d.b) for d in ctx.doors]
+    doors = []
+    for d in ctx.doors:
+        row = [d.kind] + q(*d.a) + q(*d.b)
+        if d.swing is not None:                       # hinge and the leaf's open position, from the checked swing
+            pts_ = list(d.swing.exterior.coords)
+            row += q(*pts_[0]) + q(*pts_[-2])
+        doors.append(row)
+    # The roof of the floor below, seen from the terraces and windows.
+    roof = [ring(Polygon(below["footprint"]["outer"]).simplify(0.02))] if below else []
     return {
-        "origin": [ox, oy], "rails": rails, "lights": lights, "doors": doors,
+        "origin": [ox, oy], "roof": roof, "part_rings": part_rings, "rails": rails, "lights": lights, "doors": doors,
         "unit": ring(ctx.unit), "entries": [q(e.x, e.y) for e in ctx.entries],
         "floors": [ring(u) for u in units] + ([ring(core)] if core is not None else []),
         "decks": [ring(t) for t in terraces],
