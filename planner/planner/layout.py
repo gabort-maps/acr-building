@@ -460,6 +460,9 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc)
                     continue
                 if not ctx.free.buffer(0.01).covers(approach) or any(approach.intersection(q.poly).area > 1e-4 for q in ctx.pieces):
                     continue                                  # the door must open onto clear floor
+                if any(ctx.band.contains(Point(e)) and ctx.free.contains(Point(e).buffer(0.12))
+                       for w in parts for e in (w.a, w.b)):
+                    continue                                  # a new wall may not end on glazing
                 # Closed sides score higher: a room in a corner needs fewer new walls.
                 closed = sum(1 - edges[n][4] for n in edges)
                 key = (round(score + closed, 3), round((X1 - X0) * (Y1 - Y0), 2))
