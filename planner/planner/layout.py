@@ -13,6 +13,8 @@ import math
 from dataclasses import dataclass, field
 
 from shapely.geometry import LineString, Point, Polygon, box
+from dataclasses import replace
+from shapely.affinity import translate
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
@@ -859,6 +861,14 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
                 trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, None, None, list(ctx.pieces))
                 trial.annex = ctx.annex
                 clash = conflicts(trial, pieces, floor_in)
+                if clash and zone.get("exact"):            # a pillar stands in the room: nudge the furniture clear of it
+                    for sx, sy in [(k * dx, k * dy) for k in (0.2, 0.3, 0.4) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]:
+                        moved = [replace(q, poly=translate(q.poly, sx, sy),
+                                         clear=translate(q.clear, sx, sy) if q.clear is not None else None,
+                                         target=translate(q.target, sx, sy) if q.target is not None else None) for q in pieces]
+                        if not conflicts(trial, moved, floor_in):
+                            pieces, clash = moved, None
+                            break
                 if clash:
                     no("furniture " + clash)
                     continue
