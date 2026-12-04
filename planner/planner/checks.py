@@ -40,6 +40,13 @@ def validate(brief: dict, ctx: Context) -> dict:
     problems += [f"{z['label']} was not placed" for z in brief["zones"] if z["key"] not in placed_zones]
     add("Everything in the brief is placed, in the numbers asked for", problems)
 
+    problems = [f"{r.zone}: {r.label} is {r.rect.area:.1f} m2, {r.min_m2:g} m2 asked for" for r in ctx.rooms
+                if r.min_m2 and r.rect.area < r.min_m2 - 1e-6]
+    for z in brief["zones"]:
+        if z["key"] == "WS" and z.get("min_m2") and ctx.open_floor().area < z["min_m2"]:
+            problems.append(f"WS: open office floor is {ctx.open_floor().area:.1f} m2, {z['min_m2']:g} m2 asked for")
+    add("No room is smaller than asked for", problems)
+
     floor = ctx.free.buffer(0.01)
     add("Every piece stands on free floor, clear of walls and columns",
         [f"{p.kind} in {p.zone}" for p in P if not floor.covers(p.poly)])

@@ -1,0 +1,122 @@
+{
+ "schema": "planner.brief/1",
+ "reference": "Tenant test · 1st floor north",
+ "building": "acr_a",
+ "floor": "1",
+ "unit": "N",
+ "floor_drawing_sha256": "4487e87e249bc4e6c22e2455d2e3ea6aea29e5e073bb4c32dd9315e5f381de6b",
+ "fit_out_level": "L1",
+ "workstations": {
+  "WS2": 10
+ },
+ "rooms": {},
+ "kitchen": {
+  "type": "K1",
+  "seats": 0
+ },
+ "extras": [],
+ "enclosures": {
+  "office": {
+   "wall": "PW",
+   "door": "HD"
+  },
+  "meeting": {
+   "wall": "GW",
+   "door": "GD"
+  }
+ },
+ "terrace": {},
+ "zones": [
+  {
+   "key": "R12-1",
+   "label": "Room 1",
+   "type": "ROOM",
+   "min_m2": 12,
+   "rect": null,
+   "people": 1
+  },
+  {
+   "key": "R12-2",
+   "label": "Room 2",
+   "type": "ROOM",
+   "min_m2": 12,
+   "rect": null,
+   "people": 1
+  },
+  {
+   "key": "R12-3",
+   "label": "Room 3",
+   "type": "ROOM",
+   "min_m2": 12,
+   "rect": null,
+   "people": 1
+  },
+  {
+   "key": "R12-4",
+   "label": "Room 4",
+   "type": "ROOM",
+   "min_m2": 12,
+   "rect": null,
+   "people": 1
+  },
+  {
+   "key": "R25-1",
+   "label": "Room 5",
+   "type": "ROOM",
+   "min_m2": 25,
+   "rect": null,
+   "module": "manager"
+  },
+  {
+   "key": "R18-1",
+   "label": "Room 6",
+   "type": "ROOM",
+   "min_m2": 18,
+   "rect": null,
+   "people": 1,
+   "executive": true
+  },
+  {
+   "key": "MEET-1",
+   "label": "Meeting room",
+   "type": "MEET",
+   "min_m2": 40,
+   "rect": null
+  },
+  {
+   "key": "STORE-1",
+   "label": "Storage",
+   "type": "STORE",
+   "min_m2": 30,
+   "rect": null
+  },
+  {
+   "key": "WC-1",
+   "label": "WC and shower",
+   "type": "WC",
+   "min_m2": null,
+   "rect": null
+  },
+  {
+   "key": "SR-1",
+   "label": "Server room",
+   "type": null,
+   "min_m2": null,
+   "rect": null
+  },
+  {
+   "key": "K",
+   "label": "Kitchenette",
+   "type": null,
+   "min_m2": null,
+   "rect": null
+  },
+  {
+   "key": "WS",
+   "label": "Open office",
+   "type": "OPEN",
+   "min_m2": 60,
+   "rect": null
+  }
+ ]
+}

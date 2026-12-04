@@ -74,6 +74,7 @@ class Sheet:
         self.ox = PLAN[0] + (PLAN[2] - PLAN[0] - w) / 2 - x0 * self.k
         self.oy = PLAN[1] + (PLAN[3] - PLAN[1] - h) / 2 + y1 * self.k
         self.o = []
+        self.room_labels = []
         self.title = fm["name"] + title_suffix
         self.reference = reference
 
@@ -146,7 +147,15 @@ class Sheet:
             else:
                 dx, dy = d.b[0] - d.a[0], d.b[1] - d.a[1]
                 self.line((d.a[0] + dx * .5, d.a[1] + dy * .5), (d.b[0] + dx * .45, d.b[1] + dy * .45), GLASS, 2.2, 'stroke-linecap="round"')
-        fills = {"counter": "#e3e5e4", "tall": "#c9cdcb", "shelf": "#e3e5e4", "booth": "#e3e5e4", "pedestal": "#e3e5e4"}
+        fills = {"counter": "#e3e5e4", "tall": "#c9cdcb", "shelf": "#e3e5e4", "booth": "#e3e5e4", "pedestal": "#e3e5e4",
+                 "divider": INK, "shower": "#e3eef5"}
+        for r in ctx.rooms:                                    # room name and its measured area
+            if r.label:
+                x0, y0, x1, y1 = r.rect.bounds
+                busy = unary_union([q.poly for q in ctx.pieces if q.poly.intersects(r.rect)] or [Point(x0 - 9, y0 - 9)])
+                pts_ = [(x0 + 0.5 + i * 0.4, y0 + 0.35 + j * 0.4) for i in range(int((x1 - x0 - 1.0) / 0.4) + 1) for j in range(int((y1 - y0 - 0.7) / 0.4) + 1)]
+                px, py = max(pts_, key=lambda p: (round(busy.distance(Point(p)), 2), -p[0], -p[1])) if pts_ else ((x0 + x1) / 2, (y0 + y1) / 2)
+                self.room_labels.append((px, py, r.label, r.rect.area))
         for p in sorted((q for q in ctx.pieces if q.kind != "aisle"), key=lambda q: q.kind not in ("chair", "armchair")):
             coords = list(p.poly.exterior.coords[:-1])
             self.poly(coords, fills.get(p.kind, "#ffffff"), INK, 0.4)
@@ -181,6 +190,9 @@ class Sheet:
                     c = p.buffer(-1.5).centroid
                     x, y = c.x, c.y
                 self.text(self.X(x), self.Y(y) + 2, f"{u['area_label_m2']} m²", "dim grey")    # areas only, small and grey
+        for px, py, name, area in self.room_labels:
+            self.text(self.X(px), self.Y(py) - 1, name, "tiny", extra='font-weight="600"')
+            self.text(self.X(px), self.Y(py) + 6, f"{area:.1f} m²", "tiny grey")
         for t, p in self.terraces:
             c = p.buffer(-1.0).representative_point() if not p.buffer(-1.0).is_empty else p.representative_point()
             self.text(self.X(c.x), self.Y(c.y) - 3, self.spaced(t["name"]), "note")

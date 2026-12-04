@@ -88,6 +88,8 @@ class Room:
     zone: str
     code: str
     rect: Polygon
+    label: str = ""
+    min_m2: float | None = None
 
 
 @dataclass
@@ -97,6 +99,7 @@ class Context:
     band: Polygon                 # strip along the unit perimeter (facade, core walls)
     swings: list
     entries: list
+    core: Polygon | None = None
     pieces: list = field(default_factory=list)
     approaches: list = field(default_factory=list)   # floor in front of new doors
     aisles: list = field(default_factory=list)       # floor kept clear at the ends of desk blocks
@@ -156,7 +159,7 @@ def context(floor_model: dict, unit_id: str) -> Context:
             entries.append(s.centroid if s.area >= 0.05 else Point(cx, cy))
     entries += [Point(e["at"]) for e in u.get("entrances", [])]      # named in the building config
     return Context(unit=unit, free=free, band=unit.difference(unit.buffer(-0.5, join_style=2)),
-                   swings=swings, entries=entries)
+                   swings=swings, entries=entries, core=core)
 
 
 def edge_kinds(ctx: Context, a, b, outward):
@@ -345,7 +348,7 @@ def mod_of2(f, W, D, zone, e, enc):
         pieces.append(Piece("pedestal", f.rect(W - 0.58, 0.02, W - 0.02, min(0.62, dv0 + 0.25)), zone))
     width = RULES["door"][enc["door"]]
     d0 = max(0.1, D - 2.8 - width - 0.2)             # in front of the desk, clear of the meeting chairs
-    score = 2 * e["u1"][3] + e["v1"][4] + e["v1"][3]
+    score = 2 * e["u1"][3] + e["v1"][4] + e["v1"][3] + 2 * max(_facade(e).values())
     return pieces, ("u0", (d0, d0 + width)), {"u0": enc["wall"], "u1": enc["wall"], "v0": enc["wall"], "v1": enc["wall"]}, score
 
 
@@ -419,6 +422,134 @@ def mod_store(f, W, D, zone, e, enc):
         {k: "PW" for k in ("u0", "u1", "v0", "v1")}, e["u1"][3] + e["v0"][3] + e["v1"][3]
 
 
+def area_sizes(min_m2: float, min_side: float = 2.4):
+    """Room sizes that give at least min_m2, at a few proportions, both ways round."""
+    out = []
+    for aspect in (1.0, 1.3, 1.6, 2.0):
+        w = max(min_side, math.ceil(math.sqrt(min_m2 / aspect) * 10) / 10)
+        d = math.ceil(min_m2 / w * 10 - 1e-9) / 10
+        for size in ((w, d), (d, w)):
+            if size not in out:
+                out.append(size)
+    return out
+
+
+def _facade(e):
+    return {n: e[n][2].count("facade") / len(e[n][2]) for n in e}
+
+
+def _door(e, enc, edge, lo, hi):
+    """A door of the brief's type on an edge, within [lo, hi] along it, if that edge opens onto the office."""
+    width = RULES["door"][enc["door"]]
+    if e[edge][4] < 0.5 or hi - lo < width:
+        return None
+    return edge, (lo, lo + width)
+
+
+def mod_room(people=1, executive=False):
+    """An office sized by area: each desk with its user's back to a wall; a single-person room gets two visitor chairs."""
+    n = max(1, people)
+    L, dd = RULES["desk"]["WS3" if executive else "WS2"]
+    cz = CL["chair_zone"]
+
+    def build(f, W, D, zone, e, enc, var=0):
+        rows = 1 if n * L <= D - 0.2 + 1e-6 else 2
+        per = math.ceil(n / rows)
+        if per * L > D - 0.2 + 1e-6 or W < (2 * (cz + dd) + 0.9 if rows == 2 else cz + dd + 0.9) - 1e-6:
+            return None
+        v0 = (D - per * L) / 2
+        pieces = []
+        for i in range(n):
+            row, k = divmod(i, per)
+            a, b = v0 + k * L, v0 + (k + 1) * L
+            if row == 0:
+                desk = f.rect(W - cz - dd, a, W - cz, b)
+                seat = chair(f, W - 0.5, (a + b) / 2, (-1, 0), RULES["task_chair"], zone, desk, clear=f.rect(W - cz, a, W, b))
+            else:
+                desk = f.rect(cz, a, cz + dd, b)
+                seat = chair(f, 0.5, (a + b) / 2, (1, 0), RULES["task_chair"], zone, desk, clear=f.rect(0, a, cz, b))
+            pieces += [Piece("desk", desk, zone), seat]
+        if n == 1 and W >= cz + dd + 0.45 + 0.3 + 0.9:          # visitors face the desk
+            for dv in (-0.4, 0.4):
+                pieces.append(chair(f, W - cz - dd - 0.45, D / 2 + dv, (1, 0), RULES["side_chair"], zone, pieces[0].poly))
+        aisle = (cz + dd + 0.05, W - cz - dd - 0.05) if rows == 2 else (0.1, W - cz - dd - (0.75 if n == 1 else 0.05))
+        door = (_door(e, enc, "v0", aisle[0], aisle[1]) if (rows == 2 or var == 1) else _door(e, enc, "u0", 0.15, D - 0.15))
+        if door is None:
+            return None
+        fac = _facade(e)
+        score = 2 * max(fac.values()) + e["u1"][3] - 0.01 * var        # a window, and a wall behind the desks
+        return pieces, door, {k: enc["wall"] for k in ("u0", "u1", "v0", "v1")}, score
+    build.variants = 2
+    return build
+
+
+def mod_meet(min_m2):
+    """A meeting room sized by area: one table along the room, seats at 0.65 m."""
+    def build(f, W, D, zone, e, enc, var=0):
+        if W < 4.2 - 1e-6:
+            return None
+        per_side = min(max(2, int(min_m2 / 2.5 - 2) // 2), int((D - 3.0) / 0.65))
+        if per_side < 2:
+            return None
+        tl, td = per_side * 0.65 + 0.1, 1.2
+        t0, v0 = (W - td) / 2, (D - tl) / 2
+        g = Frame(f.pt(0, 0), f.uy, f.ux)
+        table = g.rect(v0, t0, v0 + tl, t0 + td)
+        pieces = [Piece("table", table, zone)] + side_chairs(g, zone, v0, v0 + tl, t0, t0 + td, per_side, 2, table)
+        door = _door(e, enc, "u0", 0.15, D - 0.15) if var == 0 else _door(e, enc, "v0", 0.15, W - 0.15)
+        if door is None:
+            return None
+        fac = _facade(e)
+        return pieces, door, {k: enc["wall"] for k in ("u0", "u1", "v0", "v1")}, 2 * max(fac.values()) - 0.01 * var
+    build.variants = 2
+    return build
+
+
+def mod_storage(ctx):
+    """Storage: shelving on two walls. Kept off the windows and close to the core."""
+    def build(f, W, D, zone, e, enc, var=0):
+        door = _door(e, {"door": "HD"}, "u0", 0.15, D - 0.15) if var == 0 else _door(e, {"door": "HD"}, "v0", 0.15, W - 0.6)
+        if door is None:
+            return None
+        pieces = [Piece("shelf", f.rect(W - 0.45, 0.05, W, D - 0.05), zone), Piece("shelf", f.rect(1.3, D - 0.45, W - 0.5, D), zone)]
+        fac = _facade(e)
+        near = 1.0 if ctx.core is not None and f.rect(0, 0, W, D).distance(ctx.core) < 0.6 else 0.0
+        return pieces, door, {k: "PW" for k in ("u0", "u1", "v0", "v1")}, -3 * sum(fac.values()) + near - 0.01 * var
+    build.variants = 2
+    return build
+
+
+WC_SIZE = (3.3, 2.7)
+
+
+def mod_wc(ctx):
+    """Two WC cubicles and a shower behind a lobby with two basins. Indicative: drainage is not checked."""
+    def build(f, W, D, zone, e, enc, var=0):
+        if abs(W - WC_SIZE[0]) > 0.01 or abs(D - WC_SIZE[1]) > 0.01:
+            return None
+        door = _door(e, {"door": "HD"}, "u0", 0.10, 1.10)
+        if door is None:
+            return None
+        t, lobby = 0.06, 1.15
+        third = W / 3
+        pieces = []
+        for i in (1, 2):                                                    # walls between the compartments
+            pieces.append(Piece("divider", f.rect(i * third - t / 2, lobby, i * third + t / 2, D), zone))
+        for i in range(3):                                                  # compartment fronts, 0.7 m doorways
+            a, b = i * third + (t / 2 if i else 0), (i + 1) * third - (t / 2 if i < 2 else 0)
+            pieces.append(Piece("divider", f.rect(a + 0.78, lobby, b, lobby + t), zone))
+        for i in (0, 1):
+            cx = i * third + third / 2
+            pieces.append(Piece("wc", f.rect(cx - 0.19, D - 0.62, cx + 0.19, D - 0.04), zone))
+        pieces.append(Piece("shower", f.rect(2 * third + 0.08, lobby + 0.45, W - 0.04, D - 0.04), zone))
+        for u in (W - 1.25, W - 0.60):
+            pieces.append(Piece("basin", f.rect(u, 0.04, u + 0.5, 0.44), zone))
+        fac = _facade(e)
+        near = 2.0 if ctx.core is not None and f.rect(0, 0, W, D).distance(ctx.core) < 0.6 else 0.0
+        return pieces, door, {k: "PW" for k in ("u0", "u1", "v0", "v1")}, -3 * sum(fac.values()) + near
+    return build
+
+
 def candidate_rects(region, sketched: bool, sizes):
     """Rectangles a room could occupy: tucked into each corner of the available floor."""
     polys = [g for g in getattr(region, "geoms", [region]) if g.geom_type == "Polygon" and g.area > 1]
@@ -445,7 +576,7 @@ def candidate_rects(region, sketched: bool, sizes):
     return out, lir
 
 
-def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc, rank=0):
+def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc, rank=0, sizes=None):
     region = ctx.open_floor()
     sketched = bool(zone.get("rect"))
     if sketched:
@@ -453,7 +584,7 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
         region = region.intersection(box(x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.05))
     if region.area < 1:
         raise CannotPlace(f"{zone['label']}: no clear floor in the sketched area")
-    rects, lir = candidate_rects(region, sketched, (tuple(pref), tuple(pref[::-1])))
+    rects, lir = candidate_rects(region, sketched, sizes or (tuple(pref), tuple(pref[::-1])))
     found = {}                                        # one best arrangement per room position
     for X0, Y0, X1, Y1 in rects:
         for f, W, D in room_frames(X0, Y0, X1, Y1):
@@ -471,11 +602,15 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
                 rect = box(X0, Y0, X1, Y1)
                 da, db = doors[0].a, doors[0].b
                 approach = Polygon([da, db, (db[0] + out[0], db[1] + out[1]), (da[0] + out[0], da[1] + out[1])])
-                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], list(ctx.pieces))
+                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, list(ctx.pieces))
                 if conflicts(trial, pieces, rect):
                     continue
                 if not ctx.free.buffer(0.01).covers(approach) or any(approach.intersection(q.poly).area > 1e-4 for q in ctx.pieces):
                     continue                                  # the door must open onto clear floor
+                grown = rect.buffer(CL["partition"], join_style=2)
+                if any(grown.intersection(ap).area > 1e-4 for ap in ctx.approaches) or \
+                        any(approach.intersection(r.rect.buffer(CL["partition"], join_style=2)).area > 1e-4 for r in ctx.rooms):
+                    continue                                  # nor may rooms block each other's doors
                 if any(ctx.band.contains(Point(e)) and ctx.free.contains(Point(e).buffer(0.12))
                        for w in parts for e in (w.a, w.b)):
                     continue                                  # a new wall may not end on glazing
@@ -497,7 +632,7 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
     ctx.pieces += pieces
     ctx.partitions += parts
     ctx.doors += doors
-    ctx.rooms.append(Room(zone["key"], code, rect))
+    ctx.rooms.append(Room(zone["key"], code, rect, zone.get("label", ""), zone.get("min_m2")))
 
 
 # ------------------------------------------------------- open-plan modules
@@ -603,7 +738,7 @@ def box_module(kind, length, depth, zone, seat=None):
     return length, build
 
 
-def place_on_wall(ctx: Context, modules: list, rect, label: str, building_walls_first=False, allow_rest=False):
+def place_on_wall(ctx: Context, modules: list, rect, label: str, building_walls_first=False, allow_rest=False, backing=0.9):
     """Place modules along the wall faces of the open floor, spread evenly on the longest face that takes them."""
     floor = ctx.open_floor()
     faces = wall_faces(ctx, floor, rect)
@@ -630,6 +765,11 @@ def place_on_wall(ctx: Context, modules: list, rect, label: str, building_walls_
             for s in order:
                 t = s * STEP
                 f = Frame((start[0] + d[0] * t, start[1] + d[1] * t), d, n)
+                if backing:                                   # not in front of a doorway or an opening
+                    k = max(2, int(L / 0.1))
+                    behind = sum(1 for j in range(k) if not floor.contains(Point(f.pt(L * (j + 0.5) / k, -0.12))))
+                    if behind / k < backing:
+                        continue
                 done = False
                 for var in range(getattr(build, "variants", 1)):
                     pieces = build(f, var) if var else build(f)
@@ -743,11 +883,24 @@ def run(brief: dict, floor_model: dict, ranks: dict | None = None) -> Context:
     zones = {z["key"]: z for z in brief["zones"]}
     enc = brief.get("enclosures", {})
     default = {"wall": "PW", "door": "HD"}
-    sketched_first = sorted(zones.values(), key=lambda z: (z["rect"] is None, z["key"]))
+    sketched_first = sorted(zones.values(), key=lambda z: (z["rect"] is None, -(z.get("min_m2") or 0), z["key"]))
 
-    for z in sketched_first:                       # 1. rooms, sketched ones first
+    for z in sketched_first:                       # 1. rooms: sketched ones first, then the largest
         code = z["key"].split("-")[0]
-        if code == "OF2":
+        kind, rank = z.get("type"), ranks.get(z["key"], 0)
+        if kind == "ROOM" and z.get("module") == "manager":       # executive desk with a meeting table
+            sizes = [sz for sz in area_sizes(z["min_m2"], 3.9) if min(sz) >= 3.9 and max(sz) >= 4.6]
+            place_room(ctx, z, kind, mod_of2, None, RULES["rooms"]["OF2"]["min"], enc.get("office", default), rank, sizes)
+        elif kind == "ROOM":
+            place_room(ctx, z, kind, mod_room(z.get("people", 1), z.get("executive", False)), None, (2.7, 2.4),
+                       enc.get("office", default), rank, area_sizes(z["min_m2"], 2.8))
+        elif kind == "MEET":
+            place_room(ctx, z, kind, mod_meet(z["min_m2"]), None, (4.2, 4.2), enc.get("meeting", default), rank, area_sizes(z["min_m2"], 4.2))
+        elif kind == "STORE":
+            place_room(ctx, z, kind, mod_storage(ctx), None, (2.4, 2.4), default, rank, area_sizes(z["min_m2"], 2.4))
+        elif kind == "WC":
+            place_room(ctx, z, kind, mod_wc(ctx), None, (2.7, 2.7), default, rank, (WC_SIZE, WC_SIZE[::-1]))
+        elif code == "OF2":
             place_room(ctx, z, code, mod_of2, RULES["rooms"]["OF2"]["pref"], RULES["rooms"]["OF2"]["min"], enc.get("office", default), rank=ranks.get(z["key"], 0))
         elif code == "OF1":
             place_room(ctx, z, code, mod_of1, RULES["rooms"]["OF1"]["pref"], RULES["rooms"]["OF1"]["min"], enc.get("office", default), rank=ranks.get(z["key"], 0))
@@ -764,7 +917,7 @@ def run(brief: dict, floor_model: dict, ranks: dict | None = None) -> Context:
         if code == "WS":
             total = sum(brief["workstations"].values())
             mods = workstation_modules(brief, "WS")
-            rest = place_on_wall(ctx, mods, z["rect"], z["label"], building_walls_first=True, allow_rest=True) if mods else []
+            rest = place_on_wall(ctx, mods, z["rect"], z["label"], building_walls_first=True, allow_rest=True, backing=0.0) if mods else []
             codes = [c for m in rest for c in m[2]] + loose_desks(brief)
             if codes:
                 place_islands(ctx, codes, z["rect"], z["label"], total)
@@ -783,7 +936,8 @@ def run(brief: dict, floor_model: dict, ranks: dict | None = None) -> Context:
 
 
 ROOM_CODES = ("OF1", "OF2", "M4", "M6", "M10", "K", "ST", "SR")
-MAX_ATTEMPTS = 16
+ROOM_TYPES = ("ROOM", "MEET", "STORE", "WC")
+MAX_ATTEMPTS = 24
 
 
 def solve(brief: dict, floor_model: dict):
@@ -796,8 +950,8 @@ def solve(brief: dict, floor_model: dict):
     (context, report, attempts); context is None if nothing could be placed.
     """
     from . import checks                       # checks imports this module
-    rooms = [z["key"] for z in brief["zones"] if z["key"].split("-")[0] in ROOM_CODES
-             and not (z["key"] == "K" and brief["kitchen"]["type"] != "K2")]
+    rooms = [z["key"] for z in brief["zones"] if z.get("type") in ROOM_TYPES or (z["key"].split("-")[0] in ROOM_CODES
+             and not (z["key"] == "K" and brief["kitchen"]["type"] != "K2"))]
     first, tried, queue = None, set(), [{}]
     attempts = 0
     while queue and attempts < MAX_ATTEMPTS:
@@ -835,7 +989,9 @@ def to_json(brief: dict, ctx: Context, report: dict) -> dict:
         "schema": SCHEMA, "reference": brief.get("reference"), "building": brief["building"],
         "floor": brief["floor"], "unit": brief["unit"], "status": "ok" if report["ok"] else "refused",
         "checks": report, "notes": ctx.notes,
-        "rooms": [{"zone": x.zone, "type": x.code, "rect": [round(v, 3) for v in x.rect.bounds]} for x in ctx.rooms],
+        "rooms": [{"zone": x.zone, "type": x.code, "label": x.label, "rect": [round(v, 3) for v in x.rect.bounds],
+                   "area_m2": round(x.rect.area, 2), "min_m2": x.min_m2} for x in ctx.rooms],
+        "open_floor_m2": round(ctx.open_floor().area, 2),
         "partitions": [{"a": [round(v, 3) for v in p.a], "b": [round(v, 3) for v in p.b], "wall": p.wall, "zone": p.zone} for p in ctx.partitions],
         "doors": [{"a": [round(v, 3) for v in d.a], "b": [round(v, 3) for v in d.b], "type": d.kind, "zone": d.zone,
                    "swing": r(d.swing) if d.swing else None} for d in ctx.doors],

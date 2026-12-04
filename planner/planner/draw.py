@@ -15,7 +15,7 @@ STYLE = """
 .swing{fill:none;stroke:#8a949e;stroke-width:.8}.pw{stroke:#262d35;stroke-width:4}.aw{stroke:#262d35;stroke-width:6}
 .gw{stroke:#5b9bd5;stroke-width:3}.door{fill:none;stroke:#262d35;stroke-width:1}.slide{stroke:#5b9bd5;stroke-width:5;stroke-linecap:round}
 .desk,.table,.round_table{fill:#f4efe6;stroke:#3a424c;stroke-width:1}.counter,.shelf,.booth,.pedestal{fill:#d9dde2;stroke:#3a424c;stroke-width:1}
-.tall{fill:#aab2bb;stroke:#3a424c;stroke-width:1}.chair,.armchair{fill:#e3e8ee;stroke:#3a424c;stroke-width:1}.back{stroke:#3a424c;stroke-width:3}
+.divider{fill:#262d35}.wc,.basin,.shower{fill:#eef3f7;stroke:#3a424c;stroke-width:1}.tall{fill:#aab2bb;stroke:#3a424c;stroke-width:1}.chair,.armchair{fill:#e3e8ee;stroke:#3a424c;stroke-width:1}.back{stroke:#3a424c;stroke-width:3}
 .lbl{font:500 12px Inter,Arial,sans-serif;fill:#6b7580}.ttl{font:600 15px Inter,Arial,sans-serif;fill:#262d35}
 .bad{font:600 13px Inter,Arial,sans-serif;fill:#b8352a}
 """
