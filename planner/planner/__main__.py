@@ -2,7 +2,7 @@
     python -m planner extract <building_id>   floor models and area check
     python -m planner form <building_id>      brief form (HTML)
     python -m planner sheets <building_id>    offer sheets, one A3 page per floor (PDF)
-    python -m planner layout <brief.json>     checked layout (JSON, SVG, PNG); add --debug to draw a refused one
+    python -m planner layout <brief.json>     checked layout (JSON, sheet PDF, 3D job); --preview or --render renders it in Blender; --debug draws a refused one
 """
 import sys
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from . import checks, draw, form, layout, model, sheet, sketchup
 
 
-def run_layout(brief_path: Path, debug: bool) -> int:
+def run_layout(brief_path: Path, debug: bool, render: str = "") -> int:
     brief = json.loads(brief_path.read_text())
     out_dir = model.ROOT / "buildings" / brief["building"] / "out"
     fm = json.loads((out_dir / f"floor_{brief['floor']}.json").read_text())
@@ -44,15 +44,31 @@ def run_layout(brief_path: Path, debug: bool) -> int:
         pdf = sheet.layout_sheet(model.load_building(brief["building"]), fm, ctx, brief.get("reference") or "", target / f"{name}_sheet.pdf")
         print(f"  sheet:   {pdf}")
         script = target / f"{name}_sketchup.py"
-        script.write_text(sketchup.script(fm, ctx, brief.get("views")))
+        unit_cfg = next(u for u in fm["units"] if u["id"] == brief["unit"])
+        views = unit_cfg.get("views") or sketchup.default_views(ctx)
+        script.write_text(sketchup.script(fm, ctx, views))
         print(f"  3D:      {script}  (build script for the SketchUp connector)")
+        building = model.load_building(brief["building"])
+        sun = building.get("render", {}).get("sun_time", {"day_of_year": 258, "hour": 14.5})
+        job = target / f"{name}_3d.json"
+        job.write_text(json.dumps({"data": sketchup.data(fm, ctx, views), "north_angle_deg": building["north_angle_deg"],
+                                   "prefix": name, "sun_time": [sun["day_of_year"], sun["hour"]], "save_blend": True}))
+        if render:
+            import subprocess
+            import sys
+            out = out_dir / "renders"
+            cmd = [sys.executable, "-m", "planner.blender_scene", str(job), str(out)] + (["preview"] if render == "preview" else [])
+            subprocess.run(cmd, check=True, cwd=str(model.ROOT))
+            print(f"  renders: {out}")
+        else:
+            print(f"  3D job:  {job}  (add --render or --preview to render it in Blender)")
     print("  LAYOUT OK" if report["ok"] else "  LAYOUT REFUSED: no sheet is issued")
     return 0 if report["ok"] else 1
 
 
 def main(argv):
     if len(argv) >= 3 and argv[1] == "layout":
-        return run_layout(Path(argv[2]), "--debug" in argv)
+        return run_layout(Path(argv[2]), "--debug" in argv, "preview" if "--preview" in argv else "full" if "--render" in argv else "")
     if len(argv) == 3 and argv[1] == "sheets":
         print(sheet.offer_set(argv[2]))
         return 0

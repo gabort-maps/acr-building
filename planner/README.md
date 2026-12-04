@@ -12,7 +12,7 @@ is read from the drawing or from a config file and recomputed on every run.
 | 2. Offer sheets | Working: five A3 sheets at 1:150 for Building A, plus a layout sheet per brief |
 | 3a. Brief form (programme, fit-out, rough sketch) | Working for Building A floors 0 to 4 |
 | 3b. Layout engine that reads the brief | Working: rooms, workstations, kitchen, lounge, reception, booths. Terrace furniture not yet |
-| 4. 3D and renders | Trial: SketchUp model exported from a checked layout (dollhouse, plan, eye-level scenes). Photoreal renders not started |
+| 4. 3D and renders | Working: Blender (Cycles) renders driven by the checked layout: three eye-level views, dollhouse, colour plan. Also a SketchUp export |
 | 5. Packaging | Not started |
 
 ## What is general and what is per building
@@ -72,6 +72,21 @@ Sketched zones are honoured; unsketched parts are placed by the engine. Rooms
 are tucked into corners. With middle-management or executive fit-out, desks
 form T-clusters against the building's walls; otherwise, and for any that do
 not fit on a wall, they form free-standing bench blocks of up to eight.
+
+## Renders
+
+`planner/blender_scene.py` builds the scene in Blender from the same data as
+the 2D sheet and renders it with Cycles on CPU, so no PC or GPU is needed:
+
+    python -m planner layout <brief.json> --preview    # five views at half size, about a minute
+    python -m planner layout <brief.json> --render     # full quality
+
+Furniture is generated in code from `rules/furniture.json` dimensions. Tall
+parts are built twice, full height and cut at 1.2 m, so cutaway views need no
+boolean operations. The sun is placed from the building's true orientation
+(`north_angle_deg`) and the time in `render.sun_time`. Camera positions come
+from the unit's `views` in `building.json`; without them the engine picks
+three standing points on walkable floor.
 
 ## Adding a floor or a building
 

@@ -8,8 +8,9 @@ so one file holds a dollhouse view, a plan view and eye-level views.
 from __future__ import annotations
 
 import json
+import math
 
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from .layout import Context
@@ -38,6 +39,9 @@ def data(fm: dict, ctx: Context, views: list | None = None) -> dict:
     near = indoor.buffer(0.3)
     walls = [Polygon(w["outer"]).simplify(0.005) for w in fm["walls"]]
     walls = [w for w in walls if w.intersects(near) and w.area > 0.002]
+    # Strips drawn just outside the outer face are door thresholds and sills, not walls.
+    sills = [w for w in walls if w.intersection(indoor).area < 0.1 * w.area]
+    walls = [w for w in walls if w.intersection(indoor).area >= 0.1 * w.area]
     walls += [Polygon(c["polygon"]["outer"]).simplify(0.005) for c in fm["columns"] if Polygon(c["polygon"]["outer"]).intersects(near)]
 
     # Glazing: stretches of the outer face of the units with no wall behind them.
@@ -63,14 +67,56 @@ def data(fm: dict, ctx: Context, views: list | None = None) -> dict:
     parts = [[w.wall] + q(min(w.a[0], w.b[0]), min(w.a[1], w.b[1])) + q(max(w.a[0], w.b[0]), max(w.a[1], w.b[1]))
              for w in ctx.partitions]
     cx, cy = ctx.unit.centroid.x, ctx.unit.centroid.y
+    # Railings: terrace edges that do not run along the building.
+    rails = []
+    for t in terraces:
+        ring_pts = list(t.exterior.coords)
+        for a, b in zip(ring_pts, ring_pts[1:]):
+            mid = LineString([a, b]).centroid
+            if indoor.distance(mid) > 0.25 and LineString([a, b]).length > 0.5:
+                rails.append(q(*a) + q(*b))
+    # Ceiling lights: a regular grid over the indoor floor, kept off the walls.
+    lights = []
+    for poly in units:
+        inner = poly.buffer(-0.9)
+        x0, y0, x1, y1 = poly.bounds
+        nx, ny = max(1, round((x1 - x0) / 2.4)), max(1, round((y1 - y0) / 3.0))
+        for i in range(nx):
+            for j in range(ny):
+                px, py = x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny
+                if inner.contains(Point(px, py)):
+                    lights.append(q(px, py))
+    doors = [[d.kind] + q(*d.a) + q(*d.b) for d in ctx.doors]
     return {
+        "origin": [ox, oy], "rails": rails, "lights": lights, "doors": doors,
+        "unit": ring(ctx.unit), "entries": [q(e.x, e.y) for e in ctx.entries],
         "floors": [ring(u) for u in units] + ([ring(core)] if core is not None else []),
         "decks": [ring(t) for t in terraces],
-        "walls": [ring(w) for w in walls],
+        "walls": [ring(w) for w in walls], "sills": [ring(w) for w in sills],
         "glass": glass, "parts": parts, "pieces": pieces,
         "centre": q(cx, cy), "extent": q(*everything.bounds[2:]),
         "views": [[v["name"]] + q(v["at"][0], v["at"][1]) + [v["angle_deg"]] for v in (views or [])],
     }
+
+
+def default_views(ctx: Context) -> list:
+    """Three eye-level camera positions when the building config names none: from the
+    entrance, from the point farthest from it, and from the point farthest from both.
+    All stand on walkable floor and look at the centre of the unit."""
+    solid = unary_union([p.poly for p in ctx.pieces if p.kind != "aisle"] + [w.poly for w in ctx.partitions])
+    floor = ctx.free.difference(solid.buffer(0.6)).buffer(-0.5)
+    x0, y0, x1, y1 = ctx.unit.bounds
+    grid = [Point(x0 + 0.5 * i, y0 + 0.5 * j) for i in range(int((x1 - x0) / 0.5) + 1) for j in range(int((y1 - y0) / 0.5) + 1)]
+    grid = [p for p in grid if floor.contains(p)]
+    if not grid:
+        return []
+    c = ctx.unit.centroid
+    start = ctx.entries[0] if ctx.entries else c
+    chosen = [min(grid, key=lambda p: (round(p.distance(start), 3), p.x, p.y))]
+    while len(chosen) < 3:
+        chosen.append(max(grid, key=lambda p: (round(min(p.distance(q) for q in chosen), 3), -p.x, -p.y)))
+    return [{"name": f"view_{'abc'[i]}", "at": [round(p.x, 3), round(p.y, 3)],
+             "angle_deg": round(math.degrees(math.atan2(c.y - p.y, c.x - p.x)), 1)} for i, p in enumerate(chosen)]
 
 
 BUILDER = r'''

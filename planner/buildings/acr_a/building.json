@@ -724,7 +724,36 @@
           "name": "South Part",
           "expect_m2": 125,
           "outline": "south_4",
-          "terrace": true
+          "terrace": true,
+          "views": [
+            {
+              "name": "view_a",
+              "at": [
+                212.78,
+                16.48
+              ],
+              "angle_deg": -41.7,
+              "source": "camera line drawn on the plan (blue), 2026-11"
+            },
+            {
+              "name": "view_b",
+              "at": [
+                213.25,
+                12.85
+              ],
+              "angle_deg": 22.0,
+              "source": "camera line drawn on the plan (red), 2026-11"
+            },
+            {
+              "name": "view_c",
+              "at": [
+                223.85,
+                14.45
+              ],
+              "angle_deg": 188.0,
+              "source": "camera line drawn on the plan (green), 2026-11"
+            }
+          ]
         },
         {
           "id": "N",
@@ -911,5 +940,12 @@
         ]
       ]
     }
-  ]
+  ],
+  "render": {
+    "sun_time": {
+      "day_of_year": 258,
+      "hour": 14.5,
+      "note": "mid-September, 14:30 solar time; the sun is placed from the building's true orientation"
+    }
+  }
 }

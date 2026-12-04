@@ -1,3 +1,5 @@
 ezdwg==0.20.0
 ezdxf
 shapely
+pymupdf
+bpy==5.3.0   # Blender as a Python module, for renders
