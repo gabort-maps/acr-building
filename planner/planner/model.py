@@ -131,11 +131,13 @@ def build_floor(building: dict, floor: dict) -> dict:
     if not src.exists():
         raise ModelError(f"missing source drawing {src}")
     drawing = dwg.read(src, profile)
-    fp = footprint(drawing, profile)
 
     lo, hi = profile["column_area_m2"]
     columns = [p for p in drawing.hatches.get("column_hatch", []) if lo <= p.area <= hi]
-    walls = [p for p in drawing.hatches.get("wall", []) if p.intersects(fp.buffer(0.6))]
+    ignore = [Polygon(r["polygon"]) for r in building.get("ignore_regions", [])]
+    drawing.hatches["wall"] = [p for p in drawing.hatches.get("wall", []) if not any(r.contains(p.centroid) for r in ignore)]
+    fp = footprint(drawing, profile)
+    walls = [p for p in drawing.hatches["wall"] if p.intersects(fp.buffer(0.6))]
 
     evidence = wall_evidence(drawing, profile)
     units = []
@@ -171,6 +173,14 @@ def build_floor(building: dict, floor: dict) -> dict:
         "frame": {"units": "m", "north_angle_deg": building["north_angle_deg"]},
         "footprint": _poly_json(fp),
         "units": units,
+        "terraces": [{"name": t["name"], "polygon": _round(t["polygon"]), "source": t["source"],
+                      "area_m2": round(Polygon(t["polygon"]).area, 3),
+                      "area_label_m2": round_area(Polygon(t["polygon"]).area, building["area_rules"]["rounding"])}
+                     for t in floor.get("terraces", [])],
+        "core": floor.get("core"),
+        "notes": floor.get("notes", []),
+        "clear_height_m": floor.get("clear_height_m"),
+        "core_note": floor.get("core_note"),
         "walls": [_poly_json(p) for p in walls],
         "columns": [{"centre": [round(p.centroid.x, 3), round(p.centroid.y, 3)],
                      "polygon": _poly_json(p)} for p in columns],

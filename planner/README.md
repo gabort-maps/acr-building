@@ -9,7 +9,7 @@ is read from the drawing or from a config file and recomputed on every run.
 | Stage | State |
 | --- | --- |
 | 1. Floor model from DWG | Working for Building A floors 0 to 4 |
-| 2. Offer sheets | Not started |
+| 2. Offer sheets | Working: five A3 sheets at 1:150 for Building A, plus a layout sheet per brief |
 | 3a. Brief form (programme, fit-out, rough sketch) | Working for Building A floors 0 to 4 |
 | 3b. Layout engine that reads the brief | Working: rooms, workstations, kitchen, lounge, reception, booths. Terrace furniture not yet |
 | 4. 3D and renders | Not started |
@@ -27,6 +27,7 @@ is read from the drawing or from a config file and recomputed on every run.
 
     pip install -r requirements.txt
     python -m planner extract acr_a      # writes buildings/acr_a/out/floor_<n>.json
+    python -m planner sheets acr_a       # writes out/sheets/ACR_A_offer_plans_all_floors.pdf
     python -m planner form acr_a         # writes buildings/acr_a/out/brief_form.html
     python -m planner layout buildings/acr_a/briefs/example_4_S.json   # checked layout: JSON, SVG, PNG
     python -m pytest tests
@@ -76,7 +77,7 @@ not fit on a wall, they form free-standing bench blocks of up to eight.
 ## Known limits
 
 - `E_01_pince.DWG` (basement) is not in metres and is refused.
-- Terrace furniture is not placed: terrace outlines are not in the floor model yet.
+- Terrace outlines are config data (floor 3 from the issued sheets, floor 4 from the built-state override); terrace furniture is not placed yet.
 - A brief that cannot fit takes up to a minute to be refused; one that fits takes seconds.
 - The footprint proposal is exact on floors 0 to 2 and within about 1% on
   floors 3 and 4, where terrace doors and inset windows confuse it. That is

@@ -259,6 +259,82 @@
           "expect_m2": 284,
           "outline": "north_typical"
         }
+      ],
+      "core": {
+        "source": "offer sheet v1, 2026-11",
+        "polygon": [
+          [
+            220.777,
+            21.099
+          ],
+          [
+            228.247,
+            21.099
+          ],
+          [
+            228.247,
+            17.4
+          ],
+          [
+            228.997,
+            17.4
+          ],
+          [
+            228.997,
+            15.439
+          ],
+          [
+            228.422,
+            15.439
+          ],
+          [
+            228.422,
+            7.879
+          ],
+          [
+            221.757,
+            7.879
+          ],
+          [
+            221.757,
+            15.439
+          ],
+          [
+            220.777,
+            15.439
+          ]
+        ]
+      },
+      "clear_height_m": {
+        "value": "2.50–3.10",
+        "source": "offer sheet v1, 2026-11 (assumed from the typical 2005 value)"
+      },
+      "core_note": "Shared WCs, lift, stairs in core",
+      "notes": [
+        {
+          "text": "WC",
+          "sub": "men",
+          "at": [
+            222.43,
+            19.45
+          ]
+        },
+        {
+          "text": "WC",
+          "sub": "women",
+          "at": [
+            225.38,
+            19.45
+          ]
+        },
+        {
+          "text": "RECEPTION",
+          "sub": "common · main entrance ±0.00",
+          "at": [
+            223.57,
+            5.55
+          ]
+        }
       ]
     },
     {
@@ -277,6 +353,97 @@
           "name": "North Wing",
           "expect_m2": 284,
           "outline": "north_typical"
+        }
+      ],
+      "core": {
+        "source": "offer sheet v1, 2026-11",
+        "polygon": [
+          [
+            220.777,
+            21.099
+          ],
+          [
+            228.247,
+            21.099
+          ],
+          [
+            228.247,
+            17.4
+          ],
+          [
+            228.997,
+            17.4
+          ],
+          [
+            228.997,
+            15.439
+          ],
+          [
+            228.422,
+            15.439
+          ],
+          [
+            228.422,
+            7.879
+          ],
+          [
+            221.757,
+            7.879
+          ],
+          [
+            221.757,
+            15.439
+          ],
+          [
+            220.777,
+            15.439
+          ]
+        ]
+      },
+      "clear_height_m": {
+        "value": "2.50–3.10",
+        "source": "offer sheet v1, 2026-11"
+      },
+      "core_note": "Shared WCs, lift, stairs in core",
+      "notes": [
+        {
+          "text": "WC",
+          "sub": "men",
+          "at": [
+            222.43,
+            19.45
+          ]
+        },
+        {
+          "text": "WC",
+          "sub": "women",
+          "at": [
+            225.38,
+            19.45
+          ]
+        },
+        {
+          "text": "VOID",
+          "sub": "open to entrance below",
+          "at": [
+            220.57,
+            5.55
+          ]
+        },
+        {
+          "text": "VOID",
+          "sub": "open to entrance below",
+          "at": [
+            230.97,
+            6.15
+          ]
+        },
+        {
+          "sub": "mezzanine room +3.60",
+          "at": [
+            225.6,
+            5.11
+          ]
         }
       ]
     },
@@ -297,6 +464,97 @@
           "expect_m2": 284,
           "outline": "north_typical"
         }
+      ],
+      "core": {
+        "source": "offer sheet v1, 2026-11",
+        "polygon": [
+          [
+            220.777,
+            21.099
+          ],
+          [
+            228.247,
+            21.099
+          ],
+          [
+            228.247,
+            17.4
+          ],
+          [
+            228.997,
+            17.4
+          ],
+          [
+            228.997,
+            15.439
+          ],
+          [
+            228.422,
+            15.439
+          ],
+          [
+            228.422,
+            7.879
+          ],
+          [
+            221.757,
+            7.879
+          ],
+          [
+            221.757,
+            15.439
+          ],
+          [
+            220.777,
+            15.439
+          ]
+        ]
+      },
+      "clear_height_m": {
+        "value": "2.50–3.10",
+        "source": "offer sheet v1, 2026-11 (assumed from the typical 2005 value)"
+      },
+      "core_note": "Shared WCs, lift, stairs in core",
+      "notes": [
+        {
+          "text": "WC",
+          "sub": "men",
+          "at": [
+            222.43,
+            19.45
+          ]
+        },
+        {
+          "text": "WC",
+          "sub": "women",
+          "at": [
+            225.38,
+            19.45
+          ]
+        },
+        {
+          "text": "VOID",
+          "sub": "open to entrance below",
+          "at": [
+            220.57,
+            5.55
+          ]
+        },
+        {
+          "text": "VOID",
+          "sub": "open to entrance below",
+          "at": [
+            230.97,
+            6.15
+          ]
+        },
+        {
+          "sub": "mezzanine room +7.50",
+          "at": [
+            225.6,
+            5.11
+          ]
+        }
       ]
     },
     {
@@ -315,6 +573,144 @@
           "name": "North Wing",
           "expect_m2": 252,
           "outline": "north_3"
+        }
+      ],
+      "core": {
+        "source": "offer sheet v1, 2026-11",
+        "polygon": [
+          [
+            220.777,
+            20.809
+          ],
+          [
+            228.247,
+            20.809
+          ],
+          [
+            228.247,
+            17.4
+          ],
+          [
+            228.997,
+            17.4
+          ],
+          [
+            228.997,
+            15.439
+          ],
+          [
+            228.422,
+            15.439
+          ],
+          [
+            228.422,
+            7.764
+          ],
+          [
+            221.757,
+            7.764
+          ],
+          [
+            221.757,
+            15.439
+          ],
+          [
+            220.777,
+            15.439
+          ]
+        ]
+      },
+      "clear_height_m": {
+        "value": "2.50–3.10",
+        "source": "offer sheet v1, 2026-11 (assumed from the typical 2005 value)"
+      },
+      "core_note": "Shared WCs, lift, stairs in core",
+      "notes": [
+        {
+          "text": "WC",
+          "sub": "men",
+          "at": [
+            222.43,
+            19.45
+          ]
+        },
+        {
+          "text": "WC",
+          "sub": "women",
+          "at": [
+            225.38,
+            19.45
+          ]
+        }
+      ],
+      "terraces": [
+        {
+          "name": "Terrace",
+          "source": "offer sheet v1, 2026-11 (roof finish hatches of the 2005 drawing)",
+          "polygon": [
+            [
+              202.572,
+              2.104
+            ],
+            [
+              202.572,
+              0.704
+            ],
+            [
+              218.642,
+              0.704
+            ],
+            [
+              218.642,
+              2.719
+            ],
+            [
+              228.252,
+              2.719
+            ],
+            [
+              228.252,
+              7.754
+            ],
+            [
+              217.442,
+              7.754
+            ],
+            [
+              217.442,
+              2.104
+            ]
+          ]
+        },
+        {
+          "name": "Terrace",
+          "source": "offer sheet v1, 2026-11 (roof finish hatches of the 2005 drawing)",
+          "polygon": [
+            [
+              246.132,
+              4.749
+            ],
+            [
+              246.132,
+              6.149
+            ],
+            [
+              233.772,
+              6.149
+            ],
+            [
+              233.772,
+              7.764
+            ],
+            [
+              228.252,
+              7.764
+            ],
+            [
+              228.252,
+              4.749
+            ]
+          ]
         }
       ]
     },
@@ -337,6 +733,142 @@
           "outline": "north_4",
           "terrace": true
         }
+      ],
+      "core": {
+        "source": "offer sheet v1, 2026-11",
+        "polygon": [
+          [
+            224.1,
+            7.764
+          ],
+          [
+            228.44,
+            7.764
+          ],
+          [
+            228.44,
+            15.82
+          ],
+          [
+            228.285,
+            15.82
+          ],
+          [
+            228.285,
+            19.384
+          ],
+          [
+            224.26,
+            19.384
+          ],
+          [
+            224.26,
+            15.82
+          ],
+          [
+            224.1,
+            15.82
+          ]
+        ]
+      },
+      "clear_height_m": {
+        "value": "2.50–2.70",
+        "source": "offer sheet v1, 2026-11"
+      },
+      "core_note": "WC and stairs in core",
+      "notes": [
+        {
+          "text": "WC",
+          "at": [
+            225.58,
+            17.74
+          ]
+        },
+        {
+          "sub": "canopy roof",
+          "at": [
+            223.2,
+            6.95
+          ]
+        }
+      ],
+      "terraces": [
+        {
+          "name": "Roof terrace",
+          "source": "4th-floor 3D data, 2026-11: built deck from the owner's area record, site photos and satellite; overrides the drawing",
+          "polygon": [
+            [
+              217.142,
+              4.964
+            ],
+            [
+              206.412,
+              4.964
+            ],
+            [
+              206.412,
+              19.174
+            ],
+            [
+              218.512,
+              19.174
+            ],
+            [
+              218.512,
+              17.084
+            ],
+            [
+              212.212,
+              17.084
+            ],
+            [
+              212.212,
+              7.764
+            ],
+            [
+              217.142,
+              7.764
+            ]
+          ]
+        },
+        {
+          "name": "Roof terrace",
+          "source": "4th-floor 3D data, 2026-11: outline read from site photos, not measured on site",
+          "polygon": [
+            [
+              228.892,
+              7.716
+            ],
+            [
+              239.092,
+              7.716
+            ],
+            [
+              239.092,
+              16.25
+            ],
+            [
+              235.292,
+              16.25
+            ],
+            [
+              235.292,
+              19.084
+            ],
+            [
+              234.092,
+              19.084
+            ],
+            [
+              234.092,
+              9.216
+            ],
+            [
+              228.892,
+              9.216
+            ]
+          ]
+        }
       ]
     }
   ],
@@ -350,5 +882,34 @@
     "courtyard_side": "low_y",
     "back_side": "high_y",
     "bays": "counted from the end wall along the column lines"
-  }
+  },
+  "sheet": {
+    "scale": 150,
+    "terrace_basis": "Terraces: deck inside the railing, not part of the lettable area",
+    "area_basis": "Measured to the outer face of the facade",
+    "disclaimer": "Indicative plan, not for construction"
+  },
+  "ignore_regions": [
+    {
+      "reason": "wall-type legend drawn inside the plan on every floor; not part of the building",
+      "polygon": [
+        [
+          229.8,
+          12.8
+        ],
+        [
+          232.8,
+          12.8
+        ],
+        [
+          232.8,
+          18.9
+        ],
+        [
+          229.8,
+          18.9
+        ]
+      ]
+    }
+  ]
 }

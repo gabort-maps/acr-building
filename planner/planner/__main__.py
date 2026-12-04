@@ -1,6 +1,7 @@
 """Command line:
     python -m planner extract <building_id>   floor models and area check
     python -m planner form <building_id>      brief form (HTML)
+    python -m planner sheets <building_id>    offer sheets, one A3 page per floor (PDF)
     python -m planner layout <brief.json>     checked layout (JSON, SVG, PNG); add --debug to draw a refused one
 """
 import sys
@@ -9,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from . import checks, draw, form, layout, model
+from . import checks, draw, form, layout, model, sheet
 
 
 def run_layout(brief_path: Path, debug: bool) -> int:
@@ -39,6 +40,9 @@ def run_layout(brief_path: Path, debug: bool) -> int:
         svg.write_text(draw.svg(fm, ctx, f"{fm['name']} · {unit['name']} · {brief.get('reference') or ''}", report))
         draw.to_png(svg, target / f"{name}.png")
         print(f"  drawing: {target / (name + '.png')}")
+    if report["ok"]:
+        pdf = sheet.layout_sheet(model.load_building(brief["building"]), fm, ctx, brief.get("reference") or "", target / f"{name}_sheet.pdf")
+        print(f"  sheet:   {pdf}")
     print("  LAYOUT OK" if report["ok"] else "  LAYOUT REFUSED: no sheet is issued")
     return 0 if report["ok"] else 1
 
@@ -46,6 +50,9 @@ def run_layout(brief_path: Path, debug: bool) -> int:
 def main(argv):
     if len(argv) >= 3 and argv[1] == "layout":
         return run_layout(Path(argv[2]), "--debug" in argv)
+    if len(argv) == 3 and argv[1] == "sheets":
+        print(sheet.offer_set(argv[2]))
+        return 0
     if len(argv) != 3 or argv[1] not in ("extract", "form"):
         print(__doc__)
         return 2
