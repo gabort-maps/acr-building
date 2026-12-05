@@ -112,6 +112,7 @@ class Context:
     core: Polygon | None = None
     shell: Polygon | None = None        # floor inside the walls, ignoring columns
     mullions: object = None             # window posts a new wall may land on
+    landing: object = None              # walls and pillars thick enough to take a partition end
     pieces: list = field(default_factory=list)
     approaches: list = field(default_factory=list)   # floor in front of new doors
     annex: list = field(default_factory=list)        # floor in front of a door that opens into another room
@@ -190,7 +191,10 @@ def context(floor_model: dict, unit_id: str) -> Context:
     entries += [Point(e["at"]) for e in u.get("entrances", [])]      # named in the building config
     return Context(unit=unit, free=free, band=unit.difference(unit.buffer(-0.5, join_style=2)),
                    swings=swings, entries=entries, core=core, shell=shell,
-                   mullions=unary_union(mullions) if mullions else None)
+                   mullions=unary_union(mullions) if mullions else None,
+                   landing=unary_union([g for g in (Polygon(w["outer"], w["holes"]) for w in floor_model["walls"])
+                                        if not g.buffer(-0.025).is_empty]               # a sill line drawn as hatch is not a wall
+                                       + [Polygon(c["polygon"]["outer"]) for c in floor_model["columns"]]))
 
 
 def edge_kinds(ctx: Context, a, b, outward):
@@ -528,7 +532,7 @@ def furnish_existing(ctx: Context, room: Room, zone: dict, builder, enc) -> bool
             if not built:
                 continue
             pieces, _, _, score = built
-            trial = Context(ctx.unit, room.rect, ctx.band, own, [], None, None, None, [])
+            trial = Context(ctx.unit, room.rect, ctx.band, own, [], None, None, None, None, [])
             if conflicts(trial, pieces, room.rect):
                 continue
             if best is None or score > best[0]:
@@ -590,9 +594,22 @@ def doors_connected(ctx: Context, extra_shell=None, extra_approach=None) -> bool
 def on_glazing(ctx: Context, end) -> bool:
     """True if a wall ending here would meet glass: not a wall, not a pillar, not a window post."""
     p = Point(end)
-    if not ctx.band.contains(p) or not ctx.free.contains(p.buffer(0.12)):
+    if not ctx.band.contains(p):
         return False
-    return ctx.mullions is None or ctx.mullions.distance(p) > 0.12
+    if ctx.landing is not None:
+        if ctx.landing.distance(p) <= 0.08:
+            return False
+    elif not ctx.free.contains(p.buffer(0.12)):
+        return False
+    if ctx.mullions is None:
+        return True
+    for post in getattr(ctx.mullions, "geoms", [ctx.mullions]):        # in line with a window post, within reach of it
+        (ax, ay), (bx, by) = post.coords[0], post.coords[-1]
+        length = math.hypot(bx - ax, by - ay)
+        lateral = abs((bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax)) / length
+        if post.distance(p) <= 0.3 and lateral <= 0.05:
+            return False
+    return True
 
 
 def area_sizes(min_m2: float, min_side: float = 2.4):
@@ -858,7 +875,7 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
                 floor_in = rect.intersection(ctx.free) if zone.get("exact") else rect
                 da, db = doors[0].a, doors[0].b
                 approach = Polygon([da, db, (db[0] + out[0], db[1] + out[1]), (da[0] + out[0], da[1] + out[1])])
-                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, None, None, list(ctx.pieces))
+                trial = Context(ctx.unit, rect, ctx.band, ctx.swings + [x.swing for x in doors if x.swing], [], None, None, None, None, list(ctx.pieces))
                 trial.annex = ctx.annex
                 clash = conflicts(trial, pieces, floor_in)
                 if clash and zone.get("exact"):            # a pillar stands in the room: nudge the furniture clear of it

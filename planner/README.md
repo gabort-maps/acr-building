@@ -102,6 +102,14 @@ are often refused; a zoning sketch in the brief is the reliable route.
 Known regression: `tests/test_all_units.py::floor0-N-L3` fails since these
 rules were added (a meeting room ends up without a 0.9 m route).
 
+Known failures since the window-post rule was tightened (Dec 2026):
+`floor0-N-L1`, `floor2-N-L1`, `floor4-N-L1`. The layouts these tests used
+to accept had new walls ending on glass (or on a line the drawing shows
+thinner than 5 cm, which was wrongly counted as wall). A new wall now ends
+only on a wall or pillar at least 5 cm thick, or in line with a window
+post (within 5 cm sideways, 30 cm reach). Glazing bars inside a window unit
+(about 2 cm) are not posts.
+
 ## Adding a floor or a building
 
 1. Put the DWG in `buildings/<id>/source/`.
