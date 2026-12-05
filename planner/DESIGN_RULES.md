@@ -2,6 +2,8 @@
 
 These rules come from mistakes made while drafting the ACR A 1st floor west wing (Dec 2026). Check every draft against all of them before showing it.
 
+**First principle: ergonomics over mathematics.** Never create a useless space to meet an area target, a count or a wall rule. A number that is a little off is fine; a space nobody can use is not.
+
 1. **A room is for people and furniture, not a number.** Every part of a room must be usable. Nothing narrower than about 2.4 m: no slivers, arms or niches added to make an area or a wall rule work.
 2. **Never bend a shape to hit a target area.** If a room comes out too big or too small, show the real figure and say why.
 3. **If a rule forces a bad shape, stop and say so.** An example is the rule that walls meet the façade only at pillars. Offer the real choices (bigger room, a wall on a window joint after a site check, a different use) instead of hiding the conflict in the drawing.
