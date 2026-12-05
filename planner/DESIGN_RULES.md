@@ -13,3 +13,4 @@ These rules come from mistakes made while drafting the ACR A 1st floor west wing
 7. **Start from the real existing layout:** existing walls, doors, the entrance and the shared core. Use measured sources only (DWG, the owner's plan, photos). Never use estimates or memory, and say which source each number comes from.
 8. **Change one thing at a time,** and say what changed and why.
 9. **Keep answers short:** the answer first, then the open questions.
+10. **A walking route never passes through a room, a wall or a column.** Check it by geometry before drawing: the route minus every room and column must stay whole, and every door must touch it.
