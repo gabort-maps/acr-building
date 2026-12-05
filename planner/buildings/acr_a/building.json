@@ -348,7 +348,7 @@
           "expect_m2": 378,
           "outline": "south_typical",
           "existing_rooms": {
-            "source": "owner's 1st-floor plans (image), 2026-12; positions read from the image and snapped to column lines, about ±0.1 m; confirmed by the owner",
+            "source": "owner's plan ACR_A_1st_Floor_West_Wing_Empty.pdf, 2026-12; C and D measured from its wall faces (the DWG has no partitions for them); A and B as before",
             "rooms": [
               {
                 "id": "A",
@@ -381,30 +381,32 @@
               {
                 "id": "C",
                 "rect": [
-                  218.7,
-                  10.8,
-                  221.7,
-                  13.69
+                  218.76,
+                  10.67,
+                  221.73,
+                  13.565
                 ],
                 "door": {
                   "side": "N",
-                  "from": 219.2,
-                  "to": 220.15
-                }
+                  "from": 219.31,
+                  "to": 220.21
+                },
+                "note": "clear 2.92 x 2.82 m = 8.2 m2 on the owner's plan; site photos IMG_9150-9152 suggest about 1.5 m wide. Unconfirmed: measure on site."
               },
               {
                 "id": "D",
                 "rect": [
-                  218.7,
-                  7.95,
-                  221.7,
-                  10.8
+                  218.76,
+                  8.04,
+                  221.73,
+                  10.67
                 ],
                 "door": {
                   "side": "W",
-                  "from": 9.4,
-                  "to": 10.35
-                }
+                  "from": 9.32,
+                  "to": 10.27
+                },
+                "note": "clear 2.92 x 2.58 m = 7.5 m2 on the owner's plan; no interior photo. Unconfirmed: measure on site."
               }
             ]
           },
@@ -432,7 +434,25 @@
                 ]
               ]
             ]
-          }
+          },
+          "core_rooms": [
+            {
+              "id": "SERVER",
+              "rect": [
+                220.852,
+                15.489,
+                222.042,
+                17.799
+              ],
+              "use": "server room, belongs to the tenant",
+              "door": {
+                "side": "S",
+                "from": 220.892,
+                "to": 221.772
+              },
+              "source": "DWG E_03_elso wall faces: clear 1.19 x 2.31 m = 2.75 m2; opens from the entrance foyer"
+            }
+          ]
         },
         {
           "id": "N",
