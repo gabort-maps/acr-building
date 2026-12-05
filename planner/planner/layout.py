@@ -932,6 +932,56 @@ def place_room(ctx: Context, zone: dict, code: str, builder, pref, minimum, enc,
     ctx.partitions += parts
     ctx.doors += doors
     ctx.rooms.append(Room(zone["key"], code, rect, zone.get("label", ""), zone.get("min_m2")))
+    if zone.get("bump"):
+        add_bump(ctx, zone, ctx.rooms[-1], doors, approach)
+
+
+def add_bump(ctx: Context, zone: dict, room: Room, old_doors: list, old_approach):
+    """Grow a room by a rectangle on its south side (an L-shaped room); the door moves to the bump's south wall."""
+    bx0, by0, bx1, by1 = zone["bump"]
+    X0, Y0, X1, Y1 = room.rect.bounds
+    if abs(by1 - Y0) > 0.02 or bx0 < X0 - 1e-6 or bx1 > X1 + 1e-6:
+        raise CannotPlace(f"{zone['label']}: the extension must sit on the room's south side")
+    bump = box(bx0, by0, bx1, by1)
+    if not ctx.shell.buffer(0.02).covers(bump) or any(bump.intersects(r.shell if r.shell is not None else r.rect)
+                                                      for r in ctx.rooms if r is not room):
+        raise CannotPlace(f"{zone['label']}: the extension runs into a wall or another room")
+    t = CL["partition"] / 2
+    edge_y = Y0 - t
+    wall = "PW"
+    keep = []
+    for w in ctx.partitions:                       # the room's south wall: drop the part the bump replaces
+        on_edge = w.zone == zone["key"] and abs(w.a[1] - edge_y) < 0.02 and abs(w.b[1] - edge_y) < 0.02
+        if not on_edge:
+            keep.append(w)
+            continue
+        wall = w.wall
+        lo, hi = sorted((w.a[0], w.b[0]))
+        if lo < bx0 - 0.05:
+            keep.append(Partition((lo, edge_y), (min(hi, bx0), edge_y), w.wall, w.zone))
+        if hi > bx1 + 2 * t + 0.05:
+            keep.append(Partition((max(lo, bx1 + 2 * t), edge_y), (hi, edge_y), w.wall, w.zone))
+    ctx.partitions = keep
+    for d in old_doors:
+        ctx.doors.remove(d)
+    ctx.approaches.remove(old_approach)
+    kind = zone.get("door_kind") or ("GD" if wall == "GW" else "HD")
+    width = RULES["door"][kind]
+    d1 = bx1 - 0.15
+    d0 = d1 - width
+    sy = by0 - t
+    ctx.partitions += [Partition((bx0 - t, by0 - 2 * t), (bx0 - t, Y0), wall, zone["key"]),
+                       Partition((bx1 + t, by0 - 2 * t), (bx1 + t, Y0), wall, zone["key"]),
+                       Partition((bx0 - 2 * t, sy), (d0, sy), wall, zone["key"]),
+                       Partition((d1, sy), (bx1 + 2 * t, sy), wall, zone["key"])]
+    hinge, tip = (d1, by0), (d0, by0)
+    swing = Polygon([hinge] + [(hinge[0] + (tip[0] - hinge[0]) * math.cos(th), hinge[1] + width * math.sin(th))
+                               for th in [math.pi / 2 * i / 10 for i in range(11)]])
+    ctx.doors.append(Door((d0, sy), (d1, sy), kind, zone["key"], swing))
+    ctx.approaches.append(box(d0, by0 - 1.0, d1, by0))
+    room.shell = room.rect.union(bump)
+    room.area_m2 = round(room.shell.area, 2)
+    ctx.floor_cache.clear()
 
 
 # ------------------------------------------------------- open-plan modules
