@@ -47,4 +47,4 @@ These rules come from mistakes made while drafting the ACR A 1st floor west wing
 
 ## Communication
 
-23. **Say only what the drawing does not show:** no counts the reader can see, no selling, no offering more work. When a correction exposes a contradiction in my own design, say so plainly and fix it.
+23. **Say only what the drawing does not show:** no counts the reader can see, no selling, no offering more work. When a correction exposes a contradiction in my own design, say so plainly and fix it. Don't narrate my own reading of a source ("what I see", "what holds"); report only new facts or a decision, or say nothing.
