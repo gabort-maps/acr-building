@@ -72,8 +72,7 @@ def build(v):
         if v == "0":
             wall((216.2,15.85),(216.2,20.75))
             wall((213.97,15.85),(218.42,15.85), doors=[((216.10,15.85),(215.20,15.85),(0,1)), ((216.30,15.85),(217.20,15.85),(0,1))])
-            wall((219.14,15.44),(220.14,15.44), existing=True)     # owner's plan: no door here
-            kitchen = box(216.25,15.47,220.7,20.75); meet = box(208.52,15.9,216.15,20.75)
+            kitchen = box(216.25,15.9,220.7,20.75); meet = box(208.52,15.9,216.15,20.75)
         if v == "1":
             wall((218.74,16.07),(218.74,20.75))
             wall((213.97,15.44),(218.42,15.44), doors=[((218.32,15.44),(217.42,15.44),(0,1))])
@@ -85,8 +84,7 @@ def build(v):
             wall((213.97,15.85),(217.44,15.85))
             wall((217.44,15.85),(217.44,17.30), doors=[((217.44,15.97),(217.44,16.87),(-1,0))])
             wall((217.44,17.30),(218.74,17.30))
-            wall((219.14,15.44),(220.14,15.44), existing=True)
-            kitchen = box(218.79,15.47,220.7,20.75); meet = box(208.52,15.9,218.69,20.75).difference(box(217.39,15.8,218.79,17.35))
+            kitchen = box(218.79,16.0,220.7,20.75); meet = box(208.52,15.9,218.69,20.75).difference(box(217.39,15.8,218.79,17.35))
         counter = box(220.10,16.6,220.70,20.40)
         rooms = [("01","Office",box(202.6,15.9,208.42,20.75),(205.5,18.6)),
                  ("02","Meeting room",meet,(212.5,18.6)),
@@ -116,14 +114,15 @@ def build(v):
     rooms += [("04","Server",box(220.9,15.53,222.0,17.76),(221.45,16.4)),
               ("05",names["05"],box(218.81,10.72,221.68,13.52),None),
               ("06",names["06"],box(218.81,8.09,221.68,10.62),None)]
-    walls_poly = unary_union([p.poly for p in P])
+    THICK = box(218.42,15.39,220.85,16.0) if v in "023" else None
+    walls_poly = unary_union([p.poly for p in P] + ([THICK] if THICK else []))
     labels = []
     for n, name, g, at in rooms:
         a = {"04":2.75,"05":8.2,"06":7.5}.get(n) or g.intersection(FREE).difference(COLS).difference(walls_poly).area   # existing rooms: owner's plan / DWG figures
         if at is None:
             c = g.centroid; at = (c.x, c.y)
         labels.append((at[0], at[1], f"{n}  {name}", round(a, 1)))
-    return P, D, DEMO, PIECES, labels
+    return P, D, DEMO, PIECES, labels, THICK
 
 TITLES = {"0":"Concept 1 · kitchen beside the meeting room",
           "1":"Concept 1 · small kitchen, thick wall removed",
@@ -133,7 +132,7 @@ TITLES = {"0":"Concept 1 · kitchen beside the meeting room",
 class TenantSheet(sheet.Sheet):
     def __init__(self, v):
         self.v = v
-        self.P, self.D, self.DEMO, self.PIECES, self.L = build(v)
+        self.P, self.D, self.DEMO, self.PIECES, self.L, self.THICK = build(v)
         fm = copy.deepcopy(FM)
         # the owner's plan shows the wall at 219.2-220.1 closed: drop the DWG door swing there
         fm["door_swings"] = [s for s in fm["door_swings"] if not (abs(s[0]-219.186) < 0.05 and abs(s[1]-15.489) < 0.05)]
@@ -142,6 +141,8 @@ class TenantSheet(sheet.Sheet):
         ctx = NS(partitions=self.P, doors=self.D, rooms=[], pieces=self.PIECES, unit=CTX.unit)
         super().__init__(building, fm, layout=ctx, title_suffix=" · tenant layout", reference=f"Tenant 1 · west wing · {TITLES[v]}")
     def furniture(self):
+        if self.THICK is not None:   # existing thick wall at the kitchen, as on the owner's plan
+            self.poly(list(self.THICK.exterior.coords[:-1]), sheet.INK)
         for p in self.P:
             if p.existing: self.line(p.a, p.b, sheet.INK, 1.1)
             else: self.line(p.a, p.b, sheet.NEW, 0.1 * self.k)
