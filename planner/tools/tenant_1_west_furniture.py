@@ -84,9 +84,9 @@ def furniture(v):
             for y in (17.3, 18.9):
                 f += [desk(x,y,x+0.8,y+1.6), desk(x+0.8,y,x+1.6,y+1.6), chair(x-0.45,y+0.8,E), chair(x+2.05,y+0.8,W)]
         # kitchenette along the core wall and a table for four
-        f += [counter(220.1,16.6,220.7,19.7), tall(220.1,19.7,220.7,20.4), table(216.6,19.0,219.0,19.9)]   # table for six in the room the benches gave up
-        for x in (217.0, 217.8, 218.6):
-            f += [chair(x,20.25,S), chair(x,18.65,N)]
+        f += [counter(220.1,16.6,220.7,19.7), tall(220.1,19.7,220.7,20.4), P("table", box(218.5,17.2,218.9,19.6))]   # bar, 0.4 m deep, parallel to the counter, 1.2 m clear between them
+        for y in (17.5, 18.1, 18.7, 19.3):                      # high stools facing the counter, backs to the desks 1.6 m away
+            f += [P("stool", Point(218.15,y).buffer(0.2, 24))]
         # 02 meeting room inside A+B: table for 13, screen wall at the south end
         f += [table(210.46,9.35,211.66,14.15), low(209.8,7.72,212.3,8.17)]
         for i in range(6):
