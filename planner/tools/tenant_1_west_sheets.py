@@ -4,7 +4,7 @@ sys.path.insert(0, __import__('os').path.dirname(__file__)); import tenant_1_wes
 from types import SimpleNamespace as NS
 sys.path.insert(0, "/home/user/acr-building/planner")
 from shapely.geometry import box, LineString, Polygon, Point
-from shapely.ops import unary_union
+from shapely.ops import unary_union, polygonize
 from planner import layout, sheet, model
 from planner.layout import Partition, Door
 
@@ -33,6 +33,38 @@ EXIST = {   # building.json existing rooms: walls as centre lines of the rect, d
 def rect_sides(r):
     x0,y0,x1,y1 = r
     return {"S":((x0,y0),(x1,y0)),"N":((x0,y1),(x1,y1)),"W":((x0,y0),(x0,y1)),"E":((x1,y0),(x1,y1))}
+
+UNIT = Polygon([u for u in FM["units"] if u["id"] == "S"][0]["polygon"]["outer"])
+LABEL_AREA = 378.0          # lettable area of the west wing, measured to the outer face of the facade
+
+def round_to_total(raw, total):
+    """One decimal per room, largest remainder, so the rooms add up to the label exactly."""
+    fl = {n: math.floor(v * 10) / 10 for n, v in raw.items()}
+    for n in sorted(raw, key=lambda n: -(raw[n] * 10 - math.floor(raw[n] * 10)))[:round((total - sum(fl.values())) * 10)]:
+        fl[n] = round(fl[n] + .1, 1)
+    return fl
+
+def tiled_areas(rooms, P, D, THICK, cell=0.04):
+    """Every bit of the wing outline goes to a room, with its columns and walls: room shapes reach out to the facade
+    (outer face) and to the centre of the walls between rooms; what is left is entrance and corridor."""
+    import numpy as np, shapely
+    band = UNIT.difference(UNIT.buffer(-0.5))                       # facade and core walls
+    G = {n: (g.union(g.buffer(0.55, join_style=2).intersection(band))).intersection(UNIT) for n, g, *_ in [(r[0], r[2]) for r in rooms] if n != "04"}
+    x0, y0, x1, y1 = UNIT.bounds
+    xs, ys = np.meshgrid(np.arange(x0 + cell/2, x1, cell), np.arange(y0 + cell/2, y1, cell))
+    xs, ys = xs.ravel(), ys.ravel()
+    inside = shapely.contains_xy(UNIT, xs, ys); xs, ys = xs[inside], ys[inside]
+    pts = shapely.points(xs, ys)
+    names = list(G); d = np.stack([shapely.distance(G[n], pts) for n in names])
+    near = d.argmin(0); dmin = d.min(0)
+    k = LABEL_AREA / UNIT.area; c2 = cell * cell * UNIT.area / (inside.sum() * cell * cell)   # cells scaled to the true outline area
+    raw = {n: float((near[dmin <= 0.12] == i).sum()) * c2 * k for i, n in enumerate(names)}
+    rest_a = float((dmin > 0.12).sum()) * c2 * k
+    area = round_to_total(raw, round(LABEL_AREA - rest_a, 1))
+    area["04"] = 2.75                                 # server: in the core, outside the lettable area (owner's figure)
+    rest = UNIT.difference(unary_union([g.buffer(0.12) for g in G.values()]))
+    rest = max(getattr(rest, "geoms", [rest]), key=lambda g: g.area) if not rest.is_empty else Polygon()
+    return area, rest, rest_a
 
 def build(v):
     P = []; D = []; DEMO = []; PIECES = []
@@ -116,9 +148,13 @@ def build(v):
               ("06",names["06"],box(218.81,8.09,221.68,10.62),None)]
     THICK = box(218.42,15.39,220.85,16.0) if v in "023" else None
     walls_poly = unary_union([p.poly for p in P] + ([THICK] if THICK else []))
+    AREA, rest, rest_a = tiled_areas(rooms, P, D, THICK)
+    if rest_a > 0.05:
+        rooms.append(("14", "Entrance, corridor", rest, None))
+        AREA.update(round_to_total({**{k: a for k, a in AREA.items() if k != "04"}, "14": rest_a}, LABEL_AREA))
     labels = []
     for n, name, g, at in rooms:
-        a = {"04":2.75,"05":8.2,"06":7.5}.get(n) or g.intersection(FREE).difference(COLS).difference(walls_poly).area   # existing rooms: owner's plan / DWG figures
+        a = AREA[n]
         fixed = isinstance(at, str)
         if fixed: at = eval(at[1:])
         busy = unary_union([q.poly for q in PIECES if q.poly.intersects(g.buffer(0.3))] + [d.swing for d in D if d.swing.intersects(g)] + [g.exterior.buffer(0.25), walls_poly, COLS])

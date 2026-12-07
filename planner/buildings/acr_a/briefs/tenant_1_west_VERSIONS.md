@@ -13,3 +13,7 @@ A3 sheets at 1:150 are in this folder as `tenant_1_west_sheet_<n>.pdf` and `.png
 - **Existing rooms:** the figures for rooms 04, 05 and 06 come from the owner's plan and the DWG. Rooms 05 and 06 are still to be measured on site.
 - **Wall at x 219.2–220.1:** the DWG shows a door in it, but the owner's plan shows it closed. Versions 0 and 2 follow the owner's plan.
 - **Thick wall at the kitchen:** versions 0, 2 and 3 keep it, as drawn on the owner's plan (x 218.4–220.9, y 15.4–16.0, around the column).
+
+## Room areas (Dec 2026)
+
+Room areas in all four versions add up to the west wing's 378 m² lettable area. The wing outline (outer face of the facade) is split on wall centre lines. Each room takes the columns and wall thickness inside it, and what is left is labelled 14 Entrance, corridor. The server (04) sits in the core, outside the 378 m², and keeps the owner's 2.75 m².
