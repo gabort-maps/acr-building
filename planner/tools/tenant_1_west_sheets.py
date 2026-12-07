@@ -1,5 +1,6 @@
 """Four tenant layouts for ACR A 1st floor west wing, drawn on the agreed A3 sheet (planner/sheet.py)."""
 import json, math, sys, copy
+sys.path.insert(0, __import__('os').path.dirname(__file__)); import tenant_1_west_furniture as furn
 from types import SimpleNamespace as NS
 sys.path.insert(0, "/home/user/acr-building/planner")
 from shapely.geometry import box, LineString, Polygon, Point
@@ -101,17 +102,16 @@ def build(v):
         wall((215.2,3.65),(215.2,7.75), doors=[((215.2,7.65),(215.2,6.75),(1,0))])
         wall((215.2,7.75),(218.75,7.75))
         counter = box(220.10,16.6,220.70,20.40)
-        rooms = [("01","Open space, kitchenette",box(202.6,15.9,220.7,20.75),(211.5,18.6)),
-                 ("02","Meeting room",box(208.57,7.7,213.56,15.8),(211.06,12.5)),
+        rooms = [("01","Open space",box(202.6,15.9,220.7,20.75),"=(208.1,18.6)"),
+                 ("02","Meeting room",box(208.57,7.7,213.56,15.8),"=(211.06,8.85)"),
                  ("03","Office",box(215.25,3.7,218.7,7.7),None),
                  ("07","Office",box(213.61,0.75,218.7,3.6),None),("08","Office",box(208.61,0.75,213.51,3.6),None),
                  ("09","Office",unary_union([box(202.6,0.75,208.51,3.6),box(202.6,3.6,206.7,5.65)]),(204.6,2.2)),
                  ("10","Office",box(202.6,5.75,206.7,10.7),None),("11","Office",box(202.6,10.8,206.7,15.8),None),
                  ("13","Open area",box(206.8,3.7,215.15,7.6),(210.9,5.0))]
         names = {"05":"Storage","06":"Storage"}
-    if counter is not None:
-        PIECES.append(NS(kind="counter", poly=counter, facing=None))
-    rooms += [("04","Server",box(220.9,15.53,222.0,17.76),(221.45,16.4)),
+    PIECES = furn.furniture(v)
+    rooms += [("04","Server",box(220.9,15.53,222.0,17.76),"=(221.45,16.25)"),
               ("05",names["05"],box(218.81,10.72,221.68,13.52),None),
               ("06",names["06"],box(218.81,8.09,221.68,10.62),None)]
     THICK = box(218.42,15.39,220.85,16.0) if v in "023" else None
@@ -119,8 +119,14 @@ def build(v):
     labels = []
     for n, name, g, at in rooms:
         a = {"04":2.75,"05":8.2,"06":7.5}.get(n) or g.intersection(FREE).difference(COLS).difference(walls_poly).area   # existing rooms: owner's plan / DWG figures
-        if at is None:
-            c = g.centroid; at = (c.x, c.y)
+        fixed = isinstance(at, str)
+        if fixed: at = eval(at[1:])
+        busy = unary_union([q.poly for q in PIECES if q.poly.intersects(g.buffer(0.3))] + [d.swing for d in D if d.swing.intersects(g)] + [g.exterior.buffer(0.25), walls_poly, COLS])
+        x0,y0,x1,y1 = g.bounds
+        cand = [Point(x0+0.6+i*0.15, y0+0.4+j*0.15) for i in range(int((x1-x0-1.2)/0.15)+1) for j in range(int((y1-y0-0.8)/0.15)+1)]
+        cand = [c for c in cand if g.buffer(-0.3).contains(c) and FREE.contains(c)] or [g.representative_point()]
+        best = max(cand, key=lambda c: min(busy.distance(c), 1.2) - 0.05*Point(at or (g.centroid.x, g.centroid.y)).distance(c))
+        if not fixed: at = (best.x, best.y)
         labels.append((at[0], at[1], f"{n}  {name}", round(a, 1)))
     return P, D, DEMO, PIECES, labels, THICK
 
@@ -151,9 +157,19 @@ class TenantSheet(sheet.Sheet):
             self.line(a, b, sheet.GREY, 1.0, 'stroke-dasharray="3 2"')
         for d in self.D:
             self.poly(d.swing.exterior.coords[:-1], "none", sheet.INK, 0.35)
-        for q in self.PIECES:
-            self.poly(list(q.poly.exterior.coords[:-1]), "#e3e5e4", sheet.INK, 0.4)
-        self.room_labels = self.L
+        fills = {"counter":"#e3e5e4","tall":"#c9cdcb","shelf":"#e3e5e4","cabinet":"#e3e5e4","rack":"#c9cdcb"}
+        for q in sorted(self.PIECES, key=lambda q: q.kind != "chair"):
+            self.poly(list(q.poly.exterior.coords[:-1]), fills.get(q.kind, "#ffffff"), sheet.INK, 0.4)
+            if q.kind == "chair" and q.facing:
+                c = q.poly.centroid; x0,y0,x1,y1 = q.poly.bounds; h = (x1-x0)/2
+                bx, by = c.x - q.facing[0]*h, c.y - q.facing[1]*h
+                tx, ty = -q.facing[1]*h*.8, q.facing[0]*h*.8
+                self.line((bx-tx,by-ty),(bx+tx,by+ty), sheet.INK, 1.1)
+        self.room_labels = [l for l in self.L if not (self.v in "12" and l[2].startswith("03"))]
+        for l in self.L:
+            if self.v in "12" and l[2].startswith("03"):      # 1.3 m clear: name runs along the galley
+                self.text(self.X(219.40), self.Y(18.1), l[2], "tiny", rot=-90, extra='font-weight="600"')
+                self.text(self.X(219.40) + 7, self.Y(18.1), f"{l[3]:.1f} m²", "tiny grey", rot=-90)
     def band(self, spans):
         super().band(spans)
         y = 664.0; facts = 3
