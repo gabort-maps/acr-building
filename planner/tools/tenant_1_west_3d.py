@@ -58,7 +58,8 @@ def cyl(x, y, r, z0, z1, m):
     bpy.context.object.data.materials.append(m)
 
 # ---------------------------------------------------------------- shell
-REGION = U.buffer(0.05)
+REGION = U.buffer(0.05).union(box(220.6, 15.3, 222.3, 17.95))     # with the server room (04), which sits in the core
+prism(box(220.85, 15.49, 222.07, 17.82), -0.15, 0.0, M["floor"], "server_floor")
 prism(U, -0.15, 0.0, M["floor"], "floor")
 walls = unary_union([Polygon(w["outer"]).intersection(REGION) for w in W.FM["walls"] if Polygon(w["outer"]).intersects(REGION)])
 cols = unary_union([Polygon(c["polygon"]["outer"]).intersection(REGION) for c in W.FM["columns"] if Polygon(c["polygon"]["outer"]).intersects(REGION)])
