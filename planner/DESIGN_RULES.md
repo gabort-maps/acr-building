@@ -45,6 +45,8 @@ These rules come from mistakes made while drafting the ACR A 1st floor west wing
     - **Landlord:** metres of new wall, metres of demolition, how easy the space is to let again, and reuse of existing rooms.
     - **Tenant:** daylight where people work, visitors kept away from the desks, the programme met. Name cost risks such as a windowless meeting room that needs ventilation.
 
+24. **A 3D view models every room the plan labels, read from the plan's own data, not from memory.** The script stops if a labelled room (such as the server room 04 in the core) falls outside the model.
+
 ## Communication
 
 23. **Say only what the drawing does not show:** no counts the reader can see, no selling, no offering more work. When a correction exposes a contradiction in my own design, say so plainly and fix it. Don't narrate my own reading of a source ("what I see", "what holds"); report only new facts or a decision, or say nothing.

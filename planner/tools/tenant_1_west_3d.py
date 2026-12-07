@@ -58,8 +58,13 @@ def cyl(x, y, r, z0, z1, m):
     bpy.context.object.data.materials.append(m)
 
 # ---------------------------------------------------------------- shell
-REGION = U.buffer(0.05)
-prism(U, -0.15, 0.0, M["floor"], "floor")
+# everything the A3 sheet labels is modelled: the wing, plus the server room (04), which sits in the core
+SERVER = box(220.85, 15.49, 222.07, 17.82)
+REGION = U.buffer(0.05).union(SERVER.buffer(0.12, join_style=2))
+prism(U, -0.15, 0.0, M["floor"], "floor"); prism(SERVER, -0.15, 0.0, M["floor"], "server_floor")
+from shapely.geometry import Point as _Pt
+missing = [n for x, y, n, a in LABELS if not REGION.contains(_Pt(x, y))]
+assert not missing, f"rooms on the sheet missing from the 3D model: {missing}"
 # facades: side, band (outer face to inner face), axis along the facade, sill and head of its windows (site photos)
 FAC = {"A": (box(202.22, 20.75, 220.78, 21.1), 0, 0.8, 2.5),      # back, wide double windows over fan coils
        "B": (box(202.22, 0.35, 218.77, 0.75), 0, 0.8, 2.5),       # courtyard, ribbon windows
@@ -122,7 +127,7 @@ for d in D:
 HGT = {"desk": .74, "table": .74, "counter": .9, "tall": 2.1, "cabinet": .75, "shelf": 2.0, "rack": 2.0}
 for q in PIECES:
     g = q.poly; k = q.kind
-    if not U.buffer(.05).contains(g): continue                     # the server rack stands in the core, outside the wing
+    if not REGION.contains(g): continue
     if k == "chair":
         x0, y0, x1, y1 = g.bounds; s = (x1 - x0)
         seat = g.buffer(-s * .1)
