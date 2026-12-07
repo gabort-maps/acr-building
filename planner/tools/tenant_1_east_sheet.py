@@ -14,7 +14,7 @@ FM = json.load(open(f"{ROOT}/buildings/acr_a/out/floor_1.json"))
 CTX = layout.context(FM, "N")
 FREE = CTX.free
 UNIT = Polygon([u for u in FM["units"] if u["id"] == "N"][0]["polygon"]["outer"])
-LABEL_AREA = 284.13
+LABEL_AREA = 284.0          # lettable area of the east wing, as in the title band
 CLIP = box(220.78, 4.39, 260, 40)                      # core + east wing; the west wing is left off the sheet
 
 # ------------------------------------------------------------------ plan lines
